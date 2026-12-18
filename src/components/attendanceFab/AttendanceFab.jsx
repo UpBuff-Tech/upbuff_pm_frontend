@@ -119,6 +119,11 @@ function clearCrossTabAlert() {
   dismissDesktopNotification();
 }
 
+// The browser's own `timeout` only starts once location permission is granted: while the
+// permission prompt is open, ignored, or hidden as an address-bar icon, getCurrentPosition
+// never calls back. This cap makes sure the punch still goes through (without location).
+const LOCATION_HARD_TIMEOUT_MS = 10000;
+
 // Get current geolocation
 function getLocation() {
   return new Promise((resolve, reject) => {
@@ -127,8 +132,13 @@ function getLocation() {
       return;
     }
 
+    const hardTimer = setTimeout(() => {
+      reject(new Error('Location request timed out.'));
+    }, LOCATION_HARD_TIMEOUT_MS);
+
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        clearTimeout(hardTimer);
         resolve({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
@@ -136,6 +146,7 @@ function getLocation() {
         });
       },
       (error) => {
+        clearTimeout(hardTimer);
         let errorMessage = 'Unable to get location';
         switch(error.code) {
           case error.PERMISSION_DENIED:
@@ -152,7 +163,7 @@ function getLocation() {
       },
       {
         enableHighAccuracy: true,
-        timeout: 15000,
+        timeout: 8000,
         maximumAge: 60000
       }
     );
@@ -395,6 +406,7 @@ export default function AttendanceFab() {
           if (error) {
             console.error('Punch in error:', error);
             toastr.error(error.reason || 'Failed to punch in');
+            loadStatus(); // a timed-out call may still have reached the server
           } else {
             if (!location) {
               toastr.success('Punched in successfully! (Location not available)');
@@ -412,6 +424,7 @@ export default function AttendanceFab() {
           if (error) {
             console.error('Punch out error:', error);
             toastr.error(error.reason || 'Failed to punch out');
+            loadStatus();
           } else {
             if (!location) {
               toastr.success('Punched out successfully! (Location not available)');

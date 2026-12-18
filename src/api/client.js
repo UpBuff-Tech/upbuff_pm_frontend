@@ -15,6 +15,9 @@ import { UNBLOCKED_METHODS } from './unblockedMethods';
 // the production build sets it in .env.production.
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
+// Longest a single request may take before it fails with error 'timeout'.
+const REQUEST_TIMEOUT_MS = 60000;
+
 const TOKEN_KEY = 'Meteor.loginToken';
 const USER_ID_KEY = 'Meteor.userId';
 
@@ -85,20 +88,32 @@ export async function request(method, url, body) {
   const token = getToken();
   if (token) headers.Authorization = 'Bearer ' + token;
 
+  // Without a limit, a request stalled by a dropped connection (Wi-Fi switch, laptop waking from
+  // sleep) never settles, and since writes run one after another (runInOrder) it would block
+  // every later write - e.g. Punch In spinning forever - until the page is reloaded.
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let response;
+  let text;
   try {
-    response = await fetch(API_URL + url, { method, headers, body: body === undefined ? undefined : stringify(body) });
+    response = await fetch(API_URL + url, {
+      method, headers, body: body === undefined ? undefined : stringify(body), signal: controller.signal
+    });
+    text = await response.text();
   } catch (networkError) {
-    setConnected(false);
-    const error = new Error('Network error');
-    error.error = 'network-error';
-    error.reason = 'Unable to reach the server';
+    const timedOut = controller.signal.aborted;
+    if (!timedOut) setConnected(false);
+    const error = new Error(timedOut ? 'Request timed out' : 'Network error');
+    error.error = timedOut ? 'timeout' : 'network-error';
+    error.reason = timedOut ? 'The server took too long to respond. Please try again.' : 'Unable to reach the server';
     throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
   // 502/503/504 come from the proxy when the backend is down.
   setConnected(![502, 503, 504].includes(response.status));
 
-  const text = await response.text();
   let data;
   try { data = parse(text); } catch (e) { data = undefined; }
 
