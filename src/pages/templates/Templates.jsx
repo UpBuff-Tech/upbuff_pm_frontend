@@ -2,7 +2,7 @@
  * @author Visakh
  * Templates Management Page
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
 import api from '../../api/client';
@@ -39,11 +39,6 @@ export default function Templates() {
     sort: { createdAt: -1 },
     perPage: 20
   });
-
-  // Initialize tooltips
-  useEffect(() => {
-    if ($.fn.tooltip) $('[title]').tooltip();
-  }, []);
 
   const isReady = pagination.ready();
   const pageTemplates = pagination.getPage();

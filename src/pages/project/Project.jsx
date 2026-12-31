@@ -116,9 +116,6 @@ export default function Project() {
   };
 
   useEffect(() => {
-    // Initialize tooltips
-    $('[title]').tooltip();
-
     // Close modal handlers
     const closeModal = (event) => {
       $(event.currentTarget).closest('.modal').modal('hide');

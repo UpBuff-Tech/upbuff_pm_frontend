@@ -314,6 +314,10 @@ export default function Attendance() {
             container: 'body'
           });
         },
+        // The tooltip sits in <body>, so it must be removed with its event or it stays on screen
+        eventWillUnmount: function (info) {
+          $(info.el).tooltip('dispose');
+        },
         height: 'auto',
         contentHeight: 600,
         editable: false,
