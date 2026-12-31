@@ -1,8 +1,9 @@
 /**
- * Leave Register
- * Who is available, working from home, on a half day, leaving early, not checked in, signed off
- * or on leave on a day, so everyone can tell at a glance whether to reach out to someone.
- * "Available" follows attendance: checked in and not yet signed off (worked out on the server).
+ * Leave Register ("Who's In")
+ * One column per place a person can be on a day: in office, working from home, on leave, or not
+ * checked in. Someone working from home stays in that column all day; whether they have checked in
+ * or signed off is written under their name. Leave / WFH requests that are not approved are listed
+ * too, marked "(Not approved)" (worked out on the server, see LeaveRegisterService).
  */
 import { useEffect, useState } from 'react';
 import moment from 'moment';
@@ -14,20 +15,23 @@ const DAY_FORMAT = 'YYYY-MM-DD';
 /** How often the open page re-checks, so other people's check-ins show up without a refresh. */
 const REFRESH_MS = 60 * 1000;
 
-/** Display order and texts of each status. `reach` answers "should I reach out?". */
-const STATUSES = [
-  { key: 'available', label: 'Available', icon: 'bx-check-circle', tone: 'green', reach: 'Reachable' },
-  { key: 'wfh', label: 'Working from home', short: 'WFH', icon: 'bx-home-heart', tone: 'blue', reach: 'Reachable online' },
-  { key: 'early', label: 'Leaving early', icon: 'bx-run', tone: 'amber', reach: 'Reachable until they leave' },
-  { key: 'half', label: 'Half day', icon: 'bx-adjust', tone: 'violet', reach: 'Limited availability' },
-  { key: 'notIn', label: 'Not checked in', icon: 'bx-time-five', tone: 'slate', reach: 'Not in yet — try later' },
-  { key: 'signedOff', label: 'Signed off', icon: 'bx-log-out-circle', tone: 'gray', reach: 'Done for the day' },
-  { key: 'leave', label: 'On leave', icon: 'bx-trip', tone: 'rose', reach: 'Away — avoid contacting' },
+/** The columns of the page. `label` can depend on whether the day is past, today or still to come. */
+const COLUMNS = [
+  { key: 'office', icon: 'bx-buildings', tone: 'green', label: { past: 'In office', today: 'In office', future: 'Expected in' }, empty: 'No one in the office' },
+  { key: 'wfh', icon: 'bx-home-heart', tone: 'blue', label: 'Working from home', empty: 'No one is working from home' },
+  { key: 'leave', icon: 'bx-calendar-x', tone: 'rose', label: 'On leave', empty: 'No one is on leave' },
+  { key: 'notIn', icon: 'bx-time-five', tone: 'slate', label: { past: 'No attendance', today: 'Not checked in', future: 'Not checked in' }, empty: 'Everyone has checked in' },
 ];
-const STATUS_BY_KEY = Object.fromEntries(STATUSES.map((status) => [status.key, status]));
 
-/** Groups shown on the page: people who are away first, so they stand out. */
-const GROUP_ORDER = ['leave', 'half', 'signedOff', 'notIn', 'early', 'wfh', 'available'];
+/** The column a person belongs in, from the status the server worked out. */
+function columnOf(person) {
+  if (person.status === 'leave' || person.status === 'half') return 'leave';
+  if (person.status === 'wfh' || person.plannedStatus === 'wfh') return 'wfh';
+  if (person.status === 'notIn') return 'notIn';
+  return 'office';
+}
+
+const NOT_APPROVED = '(Not approved)';
 
 function initialsOf(name) {
   return (name || '?').split(' ').filter(Boolean).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase();
@@ -51,91 +55,109 @@ function dateRange(from, to) {
   return start.format('D MMM') + ' – ' + end.format('D MMM');
 }
 
-/** One line under the person's name explaining their status. */
-function isTodayKey(person) {
-  return person.day === moment().format(DAY_FORMAT);
-}
+const clock = (date) => moment(date).format('h:mm A');
 
-function statusDetail(person) {
-  switch (person.status) {
-    case 'leave':
-      if (person.leaveType === 'optionalHoliday') return `Optional holiday · back ${formatDay(person.backOn)}`;
-      return `${person.leaveType === 'optional' ? 'Optional leave' : 'Leave'} · back ${formatDay(person.backOn)}`;
-    case 'half':
-      return 'Half day leave · in for part of the day';
-    case 'wfh':
-      return moment(person.fromDate).isSame(person.toDate, 'day')
-        ? 'Working remotely'
-        : `Remote until ${formatDay(person.toDate)}`;
-    case 'early':
-      return `Leaving at ${formatTime(person.leavingTime)}` + (person.earlyPending ? ' (awaiting approval)' : '');
-    case 'notIn':
-    case 'signedOff': {
-      // What they planned for the day, when they had a WFH or early-leave request
-      const plan = person.plannedStatus === 'wfh' ? 'Working from home'
-        : person.plannedStatus === 'early' ? `Leaving at ${formatTime(person.leavingTime)}` : '';
-      if (person.status === 'signedOff') return plan || null;
-      const missing = isTodayKey(person) ? 'no check-in yet' : 'no attendance recorded';
-      return plan ? `${plan} · ${missing}` : missing.charAt(0).toUpperCase() + missing.slice(1);
-    }
-    default:
-      return null;
-  }
-}
-
-/** Punch in / out for the day, or null when there is nothing worth showing. */
-function presence(person, isToday) {
+/** Check-in state of the day: { text, live } (live = checked in right now), or null when there is nothing to say. */
+function presence(person, when) {
   if (person.punchInTime && person.punchOutTime) {
-    const inAt = moment(person.punchInTime).format('h:mm A');
-    const outAt = moment(person.punchOutTime).format('h:mm A');
-    return { tone: 'muted', text: isToday ? `Signed off at ${outAt}` : `${inAt} – ${outAt}` };
+    return { text: when === 'today' ? `Signed off at ${clock(person.punchOutTime)}` : `${clock(person.punchInTime)} – ${clock(person.punchOutTime)}` };
   }
   if (person.punchInTime) {
-    const inAt = moment(person.punchInTime).format('h:mm A');
-    // A checked-in day in the past without a punch-out: they forgot to punch out
-    if (person.status === 'signedOff') return { tone: 'muted', text: `In at ${inAt} · no punch-out` };
-    return { tone: isToday ? 'live' : 'muted', text: `In since ${inAt}` };
+    // A past day without a punch-out: they forgot to punch out
+    return when === 'today'
+      ? { text: `In since ${clock(person.punchInTime)}`, live: true }
+      : { text: `In at ${clock(person.punchInTime)} · no punch-out` };
   }
+  if (person.plannedStatus && person.status === 'notIn') return { text: when === 'today' ? 'Not checked in yet' : 'No attendance recorded' };
   return null;
 }
 
-function Avatar({ person, size = 'md' }) {
+/** What the person asked for on the day, e.g. "Leave" or "Leaving at 4:00 PM"; null for a normal day. */
+function planText(person) {
+  const planned = person.plannedStatus || person.status;
+  if (planned === 'leave') {
+    if (person.leaveType === 'optionalHoliday') return 'Optional holiday';
+    return person.leaveType === 'optional' ? 'Optional leave' : 'Leave';
+  }
+  if (planned === 'half') return 'Half day leave';
+  if (planned === 'wfh') return person.dayType === 'half' ? 'WFH half day' : 'WFH';
+  if (planned === 'early') return `Leaving at ${formatTime(person.leavingTime)}`;
+  return null;
+}
+
+/** How long the leave / WFH lasts, when it is worth saying. */
+function untilText(person) {
+  if (person.status === 'leave' && person.backOn) return `Back ${formatDay(person.backOn)}`;
+  if (columnOf(person) === 'wfh' && person.toDate && !moment(person.fromDate).isSame(person.toDate, 'day')) return `Until ${formatDay(person.toDate)}`;
+  return null;
+}
+
+const isNotApproved = (person) => !!(person.notApproved || person.earlyPending);
+
+/** The same soft colour for a person every time, from their name. */
+const AVATAR_TONES = 6;
+function avatarTone(name) {
+  let sum = 0;
+  for (const letter of name || '') sum += letter.charCodeAt(0);
+  return sum % AVATAR_TONES;
+}
+
+function Avatar({ person, live = false }) {
   return (
-    <span className={'lr-avatar lr-avatar-' + size}>
-      {person.photo ? <img src={person.photo} alt="" /> : <span>{initialsOf(person.name)}</span>}
+    <span className="lr-avatar-wrap">
+      <span className={'lr-avatar lr-av-' + avatarTone(person.name)}>
+        {person.photo ? <img src={person.photo} alt="" /> : initialsOf(person.name)}
+      </span>
+      {live && <span className="lr-live" title="Checked in now"></span>}
     </span>
   );
 }
 
-function PersonCard({ person, isToday }) {
-  const status = STATUS_BY_KEY[person.status] || STATUS_BY_KEY.available;
-  const seen = presence(person, isToday);
-  const info = [statusDetail(person), seen && seen.text].filter(Boolean).join(' · ') || status.reach;
+function PersonCard({ person, when }) {
+  const plan = planText(person);
+  const notApproved = isNotApproved(person);
+  const seen = presence(person, when);
+  const details = [seen && seen.text, untilText(person)].filter(Boolean).join(' · ');
+  // The column already says "working from home", so the plain WFH label is only needed with "(Not approved)"
+  const showPlan = plan && (plan !== 'WFH' || notApproved);
   return (
-    <div className={'lr-card tone-' + status.tone} title={status.label + ': ' + status.reach}>
-      <div className="lr-card-head">
-        <span className="lr-card-avatar">
-          <Avatar person={person} size="lg" />
-          <span className="lr-card-badge"><i className={'bx ' + status.icon}></i></span>
-        </span>
-        <div className="lr-card-id">
-          <div className="lr-card-name">{person.name}</div>
-          <div className="lr-card-role">{person.role}</div>
-        </div>
-        {person.email && person.status !== 'leave' && (
-          <a className="lr-card-mail" href={'mailto:' + person.email} title={'Email ' + person.email}
-            aria-label={'Email ' + person.name}>
-            <i className="bx bx-envelope"></i>
-          </a>
+    <li className="lr-card">
+      <Avatar person={person} live={!!(seen && seen.live)} />
+      <div className="lr-card-text">
+        <strong>{person.name}</strong>
+        <span>{details || person.role}</span>
+        {showPlan && (
+          <span className={'lr-pill' + (notApproved ? ' is-unapproved' : '')}>{plan}{notApproved && ' ' + NOT_APPROVED}</span>
         )}
       </div>
-      <div className="lr-card-status">
-        <span className={'lr-card-dot' + (seen && seen.tone === 'live' ? ' is-live' : '')}></span>
-        <div className="lr-card-status-text">
-          <strong>{status.label}</strong>
-          <small>{info}</small>
-        </div>
+      {person.email && (
+        <a className="lr-card-mail" href={'mailto:' + person.email} aria-label={'Email ' + person.name}>
+          <i className="bx bx-envelope"></i>
+        </a>
+      )}
+    </li>
+  );
+}
+
+/** "14 of 26 working today" with a bar split by column. */
+function Overview({ people, columns, when }) {
+  const counts = columns.map((column) => ({ ...column, count: people.filter((person) => columnOf(person) === column.key).length }));
+  // Someone on WFH who has not checked in is not working (yet)
+  const working = people.filter((person) => ['office', 'wfh'].includes(columnOf(person)) && person.status !== 'notIn').length;
+  const text = { past: 'worked on this day', today: 'working today', future: 'expected to work' }[when];
+  return (
+    <div className="lr-overview">
+      <p><strong>{working}</strong> of {people.length} {text}</p>
+      <div className="lr-bar" aria-hidden="true">
+        {counts.filter((column) => column.count > 0).map((column) => (
+          <span key={column.key} className={'tone-' + column.tone} style={{ flexGrow: column.count }}></span>
+        ))}
       </div>
+      <ul>
+        {counts.map((column) => (
+          <li key={column.key} className={'tone-' + column.tone}><i></i>{column.label}<b>{column.count}</b></li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -145,7 +167,7 @@ export default function LeaveRegister() {
   const [register, setRegister] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [onlyUnapproved, setOnlyUnapproved] = useState(false);
   const [search, setSearch] = useState('');
 
   // Load the day, then keep it fresh: after any change made in this browser (e.g. punching in),
@@ -188,24 +210,25 @@ export default function LeaveRegister() {
     };
   }, [day]);
 
-  const people = ((register && register.people) || []).map((person) => ({ ...person, day: register.date }));
+  const people = (register && register.people) || [];
   const upcoming = (register && register.upcoming) || [];
-  const counts = Object.fromEntries(STATUSES.map((status) => [status.key, 0]));
-  people.forEach((person) => {
-    counts[person.status] = (counts[person.status] || 0) + 1;
-  });
-  const away = counts.leave + counts.half;
-  const reachable = counts.available + counts.wfh + counts.early;
 
   const needle = search.trim().toLowerCase();
-  const shown = people.filter((person) => (filter === 'all' || person.status === filter)
+  const shown = people.filter((person) => (!onlyUnapproved || isNotApproved(person))
     && (!needle || person.name.toLowerCase().includes(needle) || (person.role || '').toLowerCase().includes(needle)));
-  const groups = GROUP_ORDER
-    .map((key) => ({ status: STATUS_BY_KEY[key], people: shown.filter((person) => person.status === key) }))
-    .filter((group) => group.people.length > 0);
+  const unapprovedCount = people.filter(isNotApproved).length;
 
   const selected = moment(day, DAY_FORMAT);
   const isToday = selected.isSame(moment(), 'day');
+  // While another day loads, the old day's people are still shown: describe them by their own day
+  const shownDay = moment(register ? register.date : day, DAY_FORMAT);
+  const when = shownDay.isSame(moment(), 'day') ? 'today' : shownDay.isBefore(moment(), 'day') ? 'past' : 'future';
+  // Nobody has checked in on a day to come, so that column is left out
+  const columns = COLUMNS.filter((column) => column.key !== 'notIn' || when !== 'future').map((column) => ({
+    ...column,
+    label: typeof column.label === 'string' ? column.label : column.label[when],
+    people: shown.filter((person) => columnOf(person) === column.key),
+  }));
   const moveDay = (offset) => setDay(selected.clone().add(offset, 'day').format(DAY_FORMAT));
 
   return (
@@ -214,7 +237,7 @@ export default function LeaveRegister() {
       <div className="lr-header">
         <div>
           <h4 className="fw-bold mb-1">Who's In</h4>
-          <p className="text-muted mb-0">See who's in, who's remote and who's away before you reach out</p>
+          <p className="text-muted mb-0">Who is in office, working from home or on leave</p>
         </div>
         <div className="lr-daynav">
           <button type="button" className="lr-daynav-btn" onClick={() => moveDay(-1)} aria-label="Previous day">
@@ -255,103 +278,74 @@ export default function LeaveRegister() {
         </div>
       )}
 
-      {/* Summary: each tile also filters the list */}
-      <div className="lr-summary">
-        <button type="button" className={'lr-tile tone-indigo' + (filter === 'all' ? ' active' : '')} onClick={() => setFilter('all')}>
-          <span className="lr-tile-icon"><i className="bx bx-group"></i></span>
-          <span className="lr-tile-text"><strong>{people.length}</strong><small>Everyone</small></span>
-        </button>
-        {STATUSES.map((status) => (
-          <button type="button" key={status.key}
-            className={'lr-tile tone-' + status.tone + (filter === status.key ? ' active' : '')}
-            onClick={() => setFilter(filter === status.key ? 'all' : status.key)}>
-            <span className="lr-tile-icon"><i className={'bx ' + status.icon}></i></span>
-            <span className="lr-tile-text"><strong>{counts[status.key]}</strong><small>{status.label}</small></span>
-          </button>
-        ))}
-      </div>
+      {people.length > 0 && <Overview people={people} columns={columns} when={when} />}
 
-      <div className="lr-layout">
-        <div className="lr-main">
-          <div className="lr-toolbar">
-            <div className="lr-search">
-              <i className="bx bx-search"></i>
-              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or role" aria-label="Search people" />
-            </div>
-            {people.length > 0 && (
-              <span className="lr-headline">
-                {reachable === people.length
-                  ? 'Everyone is in ' + (isToday ? 'today' : 'on this day')
-                  : `${reachable} of ${people.length} reachable` + (away ? ` · ${away} on leave` : '')}
-              </span>
-            )}
-          </div>
-
-          {loading && !register && (
-            <div className="lr-loading"><div className="spinner-border text-primary" role="status"></div></div>
-          )}
-
-          <div className={'lr-groups' + (loading ? ' is-loading' : '')}>
-            {groups.map((group) => (
-              <section key={group.status.key} className={'lr-group tone-' + group.status.tone}>
-                <h6 className="lr-group-title">
-                  <i className={'bx ' + group.status.icon}></i>
-                  {group.status.label}
-                  <span className="lr-group-count">{group.people.length}</span>
-                </h6>
-                <div className="lr-grid">
-                  {group.people.map((person) => <PersonCard key={person.userId} person={person} isToday={isToday} />)}
-                </div>
-              </section>
-            ))}
-            {register && groups.length === 0 && (
-              <div className="lr-empty">
-                <i className="bx bx-user-x"></i>
-                {needle ? `No one matches “${search.trim()}”` : 'No one in this group'}
-              </div>
-            )}
-          </div>
+      <div className="lr-toolbar">
+        <div className="lr-search">
+          <i className="bx bx-search"></i>
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name or role" aria-label="Search people" />
         </div>
-
-        {/* Coming up */}
-        <aside className="lr-side">
-          <div className="lr-side-card">
-            <h6 className="lr-side-title"><i className="bx bx-calendar-event"></i>Coming up</h6>
-            <p className="lr-side-sub">Time off in the next two weeks</p>
-            {upcoming.length === 0 ? (
-              <div className="lr-side-empty">No planned time off</div>
-            ) : (
-              <ul className="lr-upcoming">
-                {upcoming.map((item, index) => (
-                  <li key={item.userId + index}>
-                    <Avatar person={item} size="sm" />
-                    <div className="lr-upcoming-text">
-                      <strong>{item.name}</strong>
-                      <small>
-                        {dateRange(item.fromDate, item.toDate)}
-                        {item.dayType === 'half' ? ' · half day' : ''}
-                        {item.leaveType === 'optional' ? ' · optional' : ''}
-                      </small>
-                    </div>
-                    <span className="lr-upcoming-when">{formatDay(item.fromDate)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="lr-side-card lr-legend">
-            <h6 className="lr-side-title"><i className="bx bx-info-circle"></i>Can I reach out?</h6>
-            {STATUSES.map((status) => (
-              <div key={status.key} className={'lr-legend-row tone-' + status.tone}>
-                <span className="lr-legend-dot"></span>
-                <span><strong>{status.label}</strong> — {status.reach.toLowerCase()}</span>
-              </div>
-            ))}
-          </div>
-        </aside>
+        {(unapprovedCount > 0 || onlyUnapproved) && (
+          <button type="button" className={'lr-chip' + (onlyUnapproved ? ' is-on' : '')} aria-pressed={onlyUnapproved}
+            onClick={() => setOnlyUnapproved((on) => !on)}>
+            <i className="bx bx-error-circle"></i>Not approved <b>{unapprovedCount}</b>
+          </button>
+        )}
+        <span className="lr-key"><span className="lr-live"></span>Checked in now</span>
       </div>
+
+      {loading && !register && (
+        <div className="lr-loading"><div className="spinner-border text-primary" role="status"></div></div>
+      )}
+
+      {register && (
+        <div className={'lr-board' + (loading ? ' is-loading' : '')}>
+          {columns.map((column) => (
+            <section key={column.key} className={'lr-column tone-' + column.tone}>
+              <h6 className="lr-column-head">
+                <span className="lr-column-icon"><i className={'bx ' + column.icon}></i></span>
+                {column.label}
+                <span className="lr-column-count">{column.people.length}</span>
+              </h6>
+              {column.people.length > 0 ? (
+                <ul>
+                  {column.people.map((person) => <PersonCard key={person.userId} person={person} when={when} />)}
+                </ul>
+              ) : (
+                <p className="lr-column-empty">{needle || onlyUnapproved ? 'No match' : column.empty}</p>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Coming up */}
+      {register && (
+        <section className="lr-coming">
+          <h6>Leave coming up <small>Next two weeks</small></h6>
+          {upcoming.length === 0 ? (
+            <p className="lr-column-empty">No planned leave</p>
+          ) : (
+            <ul>
+              {upcoming.map((item, index) => (
+                <li key={item.userId + index} className="lr-card">
+                  <span className="lr-date"><small>{moment(item.fromDate).format('MMM')}</small><b>{moment(item.fromDate).format('D')}</b></span>
+                  <div className="lr-card-text">
+                    <strong>{item.name}</strong>
+                    <span>
+                      {dateRange(item.fromDate, item.toDate)}
+                      {item.dayType === 'half' ? ' · half day' : ''}
+                      {item.leaveType === 'optional' ? ' · optional' : ''}
+                    </span>
+                    {item.notApproved && <span className="lr-pill is-unapproved">Leave {NOT_APPROVED}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }

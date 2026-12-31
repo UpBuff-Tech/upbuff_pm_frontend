@@ -103,7 +103,7 @@ export default function TeamToday() {
                       <strong>{p.name}</strong>
                       <small>{p.role}</small>
                     </span>
-                    <span className={'ud-status ' + (p.status === 'wfh' ? 's-wfh' : 's-leave')}>{awayText(p)}</span>
+                    <span className={'ud-status ' + (p.status === 'wfh' ? 's-wfh' : 's-leave')}>{awayText(p)}{p.notApproved ? ' (Not approved)' : ''}</span>
                   </li>
                 ))}
                 {awayPeople.length > 5 && (
