@@ -14,6 +14,7 @@ import EarlyLeaveTab from './EarlyLeaveTab';
 import MyRequestsTab from './MyRequestsTab';
 import PendingApprovalsTab from './PendingApprovalsTab';
 import ApprovedListTab from './ApprovedListTab';
+import EmployeeSummaryTab from './EmployeeSummaryTab';
 import NewRequestModal from './NewRequestModal';
 import BackdatedModal from './BackdatedModal';
 import ViewRequestModal from './ViewRequestModal';
@@ -109,6 +110,7 @@ export default function LeaveRequest() {
   const [detailRemarks, setDetailRemarks] = useState('');
   const [detailBusyAction, setDetailBusyAction] = useState(null);
   const [approvedItem, setApprovedItem] = useState(null);
+  const [summaryOpenCount, setSummaryOpenCount] = useState(0); // goes up each time the Employee Summary tab is clicked
 
   // The filter values as last chosen, so a reload started from a server callback uses the current ones.
   const approvedFilterRef = useRef(approvedFilter);
@@ -677,6 +679,12 @@ export default function LeaveRequest() {
                   <i className="bx bx-history me-1"></i>Approved List
                 </button>
               </li>
+              <li className="nav-item">
+                <button className="nav-link" data-bs-toggle="tab" data-bs-target="#employeeSummary" type="button"
+                  onClick={() => setSummaryOpenCount((count) => count + 1)}>
+                  <i className="bx bx-group me-1"></i>Employee Summary
+                </button>
+              </li>
             </>
           )}
         </ul>
@@ -740,6 +748,15 @@ export default function LeaveRequest() {
                       onView={viewApprovedItem}
                       onCancel={openCancelApproved}
                     />
+                  </div>
+                </div>
+              </div>
+
+              {/* Employee Summary Tab */}
+              <div className="tab-pane fade" id="employeeSummary" role="tabpanel">
+                <div className="card">
+                  <div className="card-body">
+                    <EmployeeSummaryTab openCount={summaryOpenCount} />
                   </div>
                 </div>
               </div>

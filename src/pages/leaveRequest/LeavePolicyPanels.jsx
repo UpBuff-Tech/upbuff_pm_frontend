@@ -77,7 +77,7 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
           : 'All optional holidays chosen'}</div>
       </Tile>
 
-      <Tile tone="green" icon="bx-party" label="Next holiday">
+      <Tile tone="green" icon="bx-gift" label="Next holiday">
         {next ? (
           <>
             <div className="lp-big lp-big-text">{next.name}</div>

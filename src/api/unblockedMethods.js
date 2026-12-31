@@ -11,6 +11,7 @@ export const UNBLOCKED_METHODS = new Set([
   "earlyLeaveRequests.getAll",
   "earlyLeaveRequests.getMyRequests",
   "leaveRequests.getApprovedHistory",
+  "leaveRequests.getEmployeeSummary",
   "leaveRequests.getEmployeesWithRequests",
   "leaveRequests.getForCalendar",
   "leaveRequests.getMyRequests",
