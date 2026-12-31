@@ -7,7 +7,7 @@
  * state and the timer functions - and hands it to them as the `board` prop.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import './task.css';
 import api, { onDataChanged } from '../../api/client';
@@ -39,6 +39,7 @@ function todayDateString() {
 export default function Task() {
   const { user, userCan } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // False once the page is gone, so late server answers are ignored.
   const isActiveRef = useRef(true);
@@ -374,6 +375,26 @@ export default function Task() {
 
     return cleanup;
   }, []);
+
+  // Links of the floating timer: ?task=<id> opens that task, ?new=1 the Create Task popup. The
+  // address is cleaned afterwards, so a reload doesn't open it again and the same link works twice.
+  const linkedTaskId = searchParams.get('task');
+  const wantsNewTask = searchParams.get('new') === '1';
+  // The popup preselects me as assignee, so it needs the loaded users
+  const canOpenLink = !!linkedTaskId || (wantsNewTask && (usersList.length > 0 || !userCan('task_create')));
+  useEffect(() => {
+    if (!canOpenLink) return;
+    if (linkedTaskId) {
+      api.call('projectTasks.getById', linkedTaskId, (error, task) => {
+        if (!isActiveRef.current) return;
+        if (error || !task) toastr.error((error && error.reason) || 'Task not found');
+        else openTaskDetail(task);
+      });
+    } else if (userCan('task_create')) {
+      openCreateTask();
+    }
+    setSearchParams({}, { replace: true });
+  }, [canOpenLink, linkedTaskId]);
 
   // The filter dropdowns are Select2 widgets: listen for their changes here
   // and remove the widgets when the page goes away.

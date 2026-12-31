@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasNewPolicyStarted } from '../../lib/shared/leaveRequests';
 import NotificationBell from '../../components/notifications/NotificationBell';
+import FloatingTimer from '../../components/floatingTimer/FloatingTimer';
 import HeaderTimers from './HeaderTimers';
 import ProfileModal from './ProfileModal';
 import { toggleSidebar } from '../sidebarState';
@@ -116,6 +117,7 @@ export default function Topbar() {
           {role !== 'client' && (
             <>
               <HeaderTimers userId={userId} />
+              <FloatingTimer />
               {hasNewPolicyStarted() && (
                 <Link to="/holidayCalendar" title="Holiday calendar: company holidays and the leave policy" aria-label="Holiday Calendar"
                   className={'fx-whos-in' + (location.pathname === '/holidayCalendar' ? ' active' : '')}>
