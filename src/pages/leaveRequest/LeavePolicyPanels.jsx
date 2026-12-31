@@ -1,7 +1,7 @@
 /**
- * The holiday & leave policy on the Leave Requests page:
+ * The holiday & leave policy on the Leave Requests and Holiday Calendar pages:
  *   <PolicySummary policy={policy} stats={stats} onChooseOptional={...} />  balance tiles above the tabs
- *   <HolidayCalendarTab policy={policy} />                                  fixed holidays + optional picker
+ *   <HolidayCalendarPanel policy={policy} />                                fixed holidays + optional picker
  * `policy` comes from useLeavePolicy(). Styles: leavePolicy.css.
  */
 import { useEffect, useState } from 'react';
@@ -101,7 +101,7 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
   );
 }
 
-export function HolidayCalendarTab({ policy }) {
+export function HolidayCalendarPanel({ policy }) {
   const { calendar, saveOptional } = policy;
   const [picked, setPicked] = useState([]);
   const [saving, setSaving] = useState(false);

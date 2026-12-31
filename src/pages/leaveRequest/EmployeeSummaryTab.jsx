@@ -23,13 +23,11 @@ const { formatDate } = requestListHelpers;
 
 const COLUMNS = [
   { key: 'name', label: 'Employee' },
-  { key: 'taken', label: 'Leave taken', title: 'Approved flexi leave days, including Loss of Pay days' },
+  { key: 'taken', label: 'Leave taken', title: 'Approved flexi leave days of the yearly allowance, including Loss of Pay days' },
   { key: 'pending', label: 'Awaiting', title: 'Flexi leave days requested and not approved yet' },
   { key: 'balance', label: 'Balance', title: 'Flexi leave days left this year' },
   { key: 'lopDays', label: 'LOP', title: 'Loss of Pay: approved leave days beyond the yearly flexi leave' },
-  { key: 'halfDays', label: 'Half days', title: 'Approved half-day leaves (already part of Leave taken)' },
   { key: 'wfhDays', label: 'WFH', title: 'Approved work from home days' },
-  { key: 'wfhPending', label: 'WFH awaiting', title: 'Work from home days not approved yet' },
   { key: 'optionalSelected', label: 'Optional', title: 'Optional holidays chosen' },
   { key: 'earlyLeaves', label: 'Early leaving', title: 'Approved early leaving requests' }
 ];
@@ -53,10 +51,47 @@ const YEARS = [1, 0, -1, -2, -3].map((offset) => thisYear + offset);
 
 const sumOf = (list, key) => list.reduce((total, employee) => total + (Number(employee[key]) || 0), 0);
 
-function Requests({ requests, year }) {
-  if (!requests.length) return <p className="text-muted mb-0">No leave or WFH requests in {year}</p>;
+const plural = (count, word) => `${fmtDays(count)} ${word}${Number(count) === 1 ? '' : 's'}`;
+
+const initialsOf = (name) => (name || '?').split(' ').filter(Boolean).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase();
+
+// A number of the table: zeros are faded so the real numbers stand out; `awaiting` is shown below it
+function Count({ value, awaiting = 0 }) {
   return (
-    <table className="table table-sm mb-0">
+    <>
+      <span className={Number(value) > 0 ? 'es-num' : 'es-zero'}>{fmtDays(value)}</span>
+      {awaiting > 0 && <small className="es-awaiting">+{fmtDays(awaiting)} awaiting</small>}
+    </>
+  );
+}
+
+// Leave taken out of the yearly allowance: used, awaiting approval, and red once it is all used up with Loss of Pay
+function LeaveUsage({ employee, summary }) {
+  const total = summary.defined ? summary.flexiTotal : 0;
+  const used = total ? Math.min(100, (employee.taken / total) * 100) : 0;
+  const pending = total ? Math.min(100 - used, (employee.pending / total) * 100) : 0;
+  return (
+    <div className="es-usage">
+      <div>
+        <span className={employee.taken > 0 ? 'es-num' : 'es-zero'}>{fmtDays(employee.taken)}</span>
+        {total > 0 && <small> of {total}</small>}
+        {employee.halfDays > 0 && <small className="es-half">{plural(employee.halfDays, 'half day')}</small>}
+      </div>
+      {total > 0 && (
+        <div className={'es-meter' + (employee.lopDays > 0 ? ' is-over' : '')} aria-hidden="true">
+          <span className="is-used" style={{ width: used + '%' }}></span>
+          <span className="is-pending" style={{ width: pending + '%' }}></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Requests({ requests, year }) {
+  if (!requests.length) return <p className="es-none"><i className="bx bx-calendar-check"></i>No leave or WFH requests in {year}</p>;
+  return (
+    <div className="es-requests">
+      <table className="table table-sm mb-0">
       <thead>
         <tr><th>Type</th><th>Day type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Processed by</th></tr>
       </thead>
@@ -77,7 +112,8 @@ function Requests({ requests, year }) {
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }
 
@@ -125,6 +161,11 @@ export default function EmployeeSummaryTab({ openCount }) {
 
   const toggle = (userId) => setOpenUserId((old) => (old === userId ? '' : userId));
 
+  const changeYear = (next) => {
+    setOpenUserId('');
+    setYear(next);
+  };
+
   const exportConfig = {
     columns: EXPORT_COLUMNS,
     rows: () => visible.map((employee) => ({ ...employee, flexiTotal: summary.flexiTotal, defined: summary.defined })),
@@ -133,11 +174,11 @@ export default function EmployeeSummaryTab({ openCount }) {
   };
 
   const totals = [
-    { label: 'Employees', value: visible.length },
-    { label: 'Leave days taken', value: fmtDays(sumOf(visible, 'taken')) },
-    { label: 'Leave days awaiting', value: fmtDays(sumOf(visible, 'pending')) },
-    { label: 'LOP days', value: fmtDays(sumOf(visible, 'lopDays')), danger: sumOf(visible, 'lopDays') > 0 },
-    { label: 'WFH days', value: fmtDays(sumOf(visible, 'wfhDays')) }
+    { label: 'Employees', icon: 'bx-group', tone: 'slate', value: visible.length },
+    { label: 'Leave days taken', icon: 'bx-calendar-check', tone: 'indigo', value: fmtDays(sumOf(visible, 'taken')) },
+    { label: 'Leave days awaiting', icon: 'bx-time-five', tone: 'amber', value: fmtDays(sumOf(visible, 'pending')) },
+    { label: 'Loss of Pay days', icon: 'bx-error-circle', tone: 'red', value: fmtDays(sumOf(visible, 'lopDays')) },
+    { label: 'Work from home days', icon: 'bx-home-heart', tone: 'teal', value: fmtDays(sumOf(visible, 'wfhDays')) }
   ];
 
   const ready = !isLoading && !failed && summary;
@@ -145,18 +186,20 @@ export default function EmployeeSummaryTab({ openCount }) {
   return (
     <>
       <div className="es-toolbar">
-        <select className="form-select es-year" aria-label="Year" value={year}
-          onChange={(event) => { setOpenUserId(''); setYear(Number(event.currentTarget.value)); }}>
-          {YEARS.map((option) => <option key={option} value={option}>{option}</option>)}
-        </select>
-        <input type="search" className="form-control es-search" placeholder="Search employee..." aria-label="Search employee"
-          value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
-        <div className="form-check mb-0">
-          <input type="checkbox" className="form-check-input" id="employeeSummaryOnlyLop" checked={onlyLop}
-            onChange={(event) => setOnlyLop(event.currentTarget.checked)} />
-          <label className="form-check-label" htmlFor="employeeSummaryOnlyLop">Only with LOP</label>
+        <div className="es-year">
+          <button type="button" aria-label="Previous year" disabled={year <= YEARS[YEARS.length - 1]} onClick={() => changeYear(year - 1)}><i className="bx bx-chevron-left"></i></button>
+          <strong aria-live="polite">{year}</strong>
+          <button type="button" aria-label="Next year" disabled={year >= YEARS[0]} onClick={() => changeYear(year + 1)}><i className="bx bx-chevron-right"></i></button>
         </div>
-        {ready && <TableExportButtons scope="employeeSummary" wrapperClass="ms-auto" config={exportConfig} />}
+        <div className="es-search">
+          <i className="bx bx-search"></i>
+          <input type="search" className="form-control" placeholder="Search employee..." aria-label="Search employee"
+            value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+        </div>
+        <button type="button" className={'es-chip' + (onlyLop ? ' is-on' : '')} aria-pressed={onlyLop} onClick={() => setOnlyLop((on) => !on)}>
+          <i className="bx bx-error-circle"></i>Only with LOP
+        </button>
+        {ready && <TableExportButtons scope="employeeSummary" size="btn-sm" wrapperClass="ms-auto" config={exportConfig} />}
       </div>
 
       {isLoading && <TableSkeleton rows={8} columns={8} label="Loading employee summary…" />}
@@ -166,8 +209,9 @@ export default function EmployeeSummaryTab({ openCount }) {
         <>
           <div className="es-totals">
             {totals.map((total) => (
-              <div key={total.label} className={total.danger ? 'is-danger' : ''}>
-                <strong>{total.value}</strong><span>{total.label}</span>
+              <div key={total.label} className={'es-total es-' + total.tone}>
+                <i className={'bx ' + total.icon}></i>
+                <div><strong>{total.value}</strong><span>{total.label}</span></div>
               </div>
             ))}
           </div>
@@ -175,8 +219,8 @@ export default function EmployeeSummaryTab({ openCount }) {
             <div className="alert alert-warning py-2">No holiday calendar is published for {year}, so balance and LOP cannot be calculated.</div>
           )}
 
-          {visible.length === 0 ? <p className="text-center text-muted py-5 mb-0">No employees found</p> : (
-            <div className="table-responsive">
+          {visible.length === 0 ? <p className="text-center text-muted py-5 mb-0">{onlyLop && !search.trim() ? `Nobody has Loss of Pay in ${year}` : 'No employees found'}</p> : (
+            <div className="table-responsive es-frame">
               <table className="table table-hover es-table">
                 <thead>
                   <tr>
@@ -196,22 +240,22 @@ export default function EmployeeSummaryTab({ openCount }) {
                     const isOpen = openUserId === employee.userId;
                     return (
                       <Fragment key={employee.userId}>
-                        <tr className="es-row" onClick={() => toggle(employee.userId)}>
+                        <tr className={'es-row' + (isOpen ? ' is-open' : '') + (employee.lopDays > 0 ? ' has-lop' : '')} onClick={() => toggle(employee.userId)}>
                           <td>
                             <button type="button" className="es-name" aria-expanded={isOpen}
                               onClick={(event) => { event.stopPropagation(); toggle(employee.userId); }}>
-                              <i className={'bx ' + (isOpen ? 'bx-chevron-down' : 'bx-chevron-right')}></i>{employee.name}
+                              <i className="bx bx-chevron-right"></i>
+                              <span className="es-avatar" aria-hidden="true">{initialsOf(employee.name)}</span>
+                              <span>{employee.name}<small>{plural(employee.requests.length, 'request')}</small></span>
                             </button>
                           </td>
-                          <td>{fmtDays(employee.taken)}{summary.defined && <small className="text-muted"> / {summary.flexiTotal}</small>}</td>
-                          <td>{employee.pending > 0 ? <span className="badge bg-label-warning">{fmtDays(employee.pending)}</span> : 0}</td>
-                          <td>{summary.defined ? fmtDays(employee.balance) : '-'}</td>
-                          <td>{employee.lopDays > 0 ? <span className="lop-badge ms-0">{fmtDays(employee.lopDays)}</span> : (summary.defined ? 0 : '-')}</td>
-                          <td>{employee.halfDays}</td>
-                          <td>{fmtDays(employee.wfhDays)}</td>
-                          <td>{employee.wfhPending > 0 ? <span className="badge bg-label-warning">{fmtDays(employee.wfhPending)}</span> : 0}</td>
-                          <td>{employee.optionalSelected}{summary.defined && <small className="text-muted"> / {summary.optionalAllowed}</small>}</td>
-                          <td>{employee.earlyLeaves}{employee.earlyPending > 0 && <small className="text-muted"> (+{employee.earlyPending} awaiting)</small>}</td>
+                          <td><LeaveUsage employee={employee} summary={summary} /></td>
+                          <td>{employee.pending > 0 ? <span className="es-pill is-amber">{fmtDays(employee.pending)}</span> : <Count value={0} />}</td>
+                          <td>{summary.defined ? <Count value={employee.balance} /> : <span className="es-zero">-</span>}</td>
+                          <td>{employee.lopDays > 0 ? <span className="es-pill is-red">{fmtDays(employee.lopDays)}</span> : <span className="es-zero">{summary.defined ? 0 : '-'}</span>}</td>
+                          <td><Count value={employee.wfhDays} awaiting={employee.wfhPending} /></td>
+                          <td><Count value={employee.optionalSelected} />{summary.defined && <small className="text-muted"> of {summary.optionalAllowed}</small>}</td>
+                          <td><Count value={employee.earlyLeaves} awaiting={employee.earlyPending} /></td>
                         </tr>
                         {isOpen && (
                           <tr className="es-detail">

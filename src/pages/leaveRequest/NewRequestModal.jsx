@@ -4,7 +4,7 @@ import { displayStyle, todayDateStr } from './utils';
 /**
  * The "Optional Holiday" choice of the new request form: the year's optional-holiday pool,
  * with my picks marked and passed dates locked. Picking one needs no approval
- * (it is saved straight to my optional holidays, same as the Holiday Calendar tab).
+ * (it is saved straight to my optional holidays, same as on the Holiday Calendar page).
  */
 function OptionalHolidayPicker({ calendar, value, onChange }) {
   if (!calendar) {
@@ -33,7 +33,7 @@ function OptionalHolidayPicker({ calendar, value, onChange }) {
 
       {left === 0 && (
         <div className="alert alert-warning py-2 small">
-          <i className="bx bx-info-circle me-1"></i>You have already chosen all {allowed} optional holidays for {calendar.year}. To change one, use the <strong>Holiday Calendar</strong> tab.
+          <i className="bx bx-info-circle me-1"></i>You have already chosen all {allowed} optional holidays for {calendar.year}. To change one, use <strong>Holidays</strong> at the top of the page.
         </div>
       )}
       {left > 0 && available.length === 0 && (
@@ -141,7 +141,7 @@ export default function NewRequestModal({ form, daysInfo, calendar, isSubmitting
                 <OptionalHolidayPicker calendar={calendar} value={form.optionalDate} onChange={(date) => onChange('optionalDate', date)} />
               ) : form.type === 'optional' ? (
                 <div className="alert alert-warning py-2 small">
-                  <i className="bx bx-info-circle me-1"></i>Optional holidays are now chosen in the <strong>Holiday Calendar</strong> tab. Change this request to Flexi Leave or WFH, or cancel it and pick the date there.
+                  <i className="bx bx-info-circle me-1"></i>Optional holidays are now chosen in <strong>Holidays</strong> at the top of the page. Change this request to Flexi Leave or WFH, or cancel it and pick the date there.
                 </div>
               ) : (
                 <p className="text-muted small mb-3">

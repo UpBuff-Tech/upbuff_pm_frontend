@@ -4,12 +4,13 @@
  * @author Claude
  */
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import moment from 'moment';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { getUserDisplayName, readBackdatedRows, resolveActiveTab } from './leaveRequestHelpers';
 import { useLeavePolicy, describeRequestDays } from './useLeavePolicy';
-import { PolicySummary, HolidayCalendarTab } from './LeavePolicyPanels';
+import { PolicySummary } from './LeavePolicyPanels';
 import EarlyLeaveTab from './EarlyLeaveTab';
 import MyRequestsTab from './MyRequestsTab';
 import PendingApprovalsTab from './PendingApprovalsTab';
@@ -71,7 +72,7 @@ const emptyRequestForm = () => ({
 export default function LeaveRequest() {
   const { user, userId } = useAuth();
   const policy = useLeavePolicy();
-  const holidayTabRef = useRef(null);
+  const navigate = useNavigate();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingApprovals, setIsLoadingApprovals] = useState(true);
@@ -619,7 +620,6 @@ export default function LeaveRequest() {
   const activeTab = resolveActiveTab(initialTab, canApprove);
   const myRequestsActive = activeTab === 'myRequests';
   const earlyLeaveActive = activeTab === 'earlyLeave';
-  const holidayCalendarActive = activeTab === 'holidayCalendar';
   const pendingApprovalsActive = activeTab === 'pendingApprovals';
   const hasPendingApprovals = pendingApprovals.length > 0;
 
@@ -631,7 +631,7 @@ export default function LeaveRequest() {
         <div className="d-flex justify-content-between align-items-center mb-4">
           <div>
             <h4 className="fw-bold mb-1">Leave Requests</h4>
-            <p className="text-muted mb-0">Flexi leave, work from home and your holiday calendar</p>
+            <p className="text-muted mb-0">Flexi leave, work from home and early leaving</p>
           </div>
           <div className="d-flex gap-2">
             <button type="button" className="btn btn-outline-primary" id="backdatedEntryBtn" title="Record a past leave that was missed"
@@ -645,18 +645,13 @@ export default function LeaveRequest() {
         </div>
 
         {/* Leave balance under the holiday policy + my request counts */}
-        <PolicySummary policy={policy} stats={stats} onChooseOptional={() => holidayTabRef.current && holidayTabRef.current.click()} />
+        <PolicySummary policy={policy} stats={stats} onChooseOptional={() => navigate('/holidayCalendar')} />
 
         {/* Tabs */}
         <ul className="nav nav-tabs mb-3" role="tablist">
           <li className="nav-item">
             <button className={'nav-link' + (myRequestsActive ? ' active' : '')} data-bs-toggle="tab" data-bs-target="#myRequests" type="button">
               <i className="bx bx-user me-1"></i>My Requests
-            </button>
-          </li>
-          <li className="nav-item">
-            <button className={'nav-link' + (holidayCalendarActive ? ' active' : '')} data-bs-toggle="tab" data-bs-target="#holidayCalendar" type="button" ref={holidayTabRef}>
-              <i className="bx bx-calendar-star me-1"></i>Holiday Calendar
             </button>
           </li>
           <li className="nav-item">
@@ -705,11 +700,6 @@ export default function LeaveRequest() {
                 />
               </div>
             </div>
-          </div>
-
-          {/* Holiday Calendar Tab: fixed holidays and my optional picks */}
-          <div className={'tab-pane fade' + (holidayCalendarActive ? ' show active' : '')} id="holidayCalendar" role="tabpanel">
-            <HolidayCalendarTab policy={policy} />
           </div>
 
           {/* Early Leaving Tab */}

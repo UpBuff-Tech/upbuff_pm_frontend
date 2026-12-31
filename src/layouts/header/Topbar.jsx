@@ -1,5 +1,5 @@
 // The bar across the top of every logged-in page: menu toggle, page title,
-// the "Who's In" register link, notifications and the user menu.
+// the "Holiday Calendar" and "Who's In" links, notifications and the user menu.
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -37,6 +37,8 @@ const PAGE_TITLES = [
   ['/attendance', 'People', 'Attendance'],
   ['/leaveRequest', 'People', 'Leave Requests'],
   ['/leaveRegister', 'People', "Who's In"],
+  ['/holidayCalendar', 'People', 'Holiday Calendar'],
+  ['/holidays/manage', 'Administration', 'Holiday Calendar'],
   ['/suggestions', 'Administration', 'Suggestions'],
   ['/syncHealth', 'Administration', 'System Incidents'],
   ['/systemConfig', 'Administration', 'System Configuration'],
@@ -108,11 +110,18 @@ export default function Topbar() {
 
         <div className="fx-topbar-actions">
           {role !== 'client' && (
-            <Link to="/leaveRegister" title="Who's in today: available, remote and on leave"
-              className={'fx-whos-in' + (location.pathname === '/leaveRegister' ? ' active' : '')}>
-              <i className="bx bx-group"></i>
-              <span>Who's In</span>
-            </Link>
+            <>
+              <Link to="/holidayCalendar" title="Holiday calendar: fixed holidays and your optional holidays" aria-label="Holiday Calendar"
+                className={'fx-whos-in' + (location.pathname === '/holidayCalendar' ? ' active' : '')}>
+                <i className="bx bx-calendar-star"></i>
+                <span>Holidays</span>
+              </Link>
+              <Link to="/leaveRegister" title="Who's in today: available, remote and on leave"
+                className={'fx-whos-in' + (location.pathname === '/leaveRegister' ? ' active' : '')}>
+                <i className="bx bx-group"></i>
+                <span>Who's In</span>
+              </Link>
+            </>
           )}
 
           <NotificationBell />

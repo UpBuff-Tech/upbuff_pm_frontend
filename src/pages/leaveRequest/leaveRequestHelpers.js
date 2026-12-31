@@ -58,7 +58,7 @@ export function getUserDisplayName(user) {
 }
 
 // Tabs that can be opened directly via ?tab=, and whether they need approver rights
-const LINKABLE_TABS = { myRequests: false, holidayCalendar: false, earlyLeave: false, pendingApprovals: true };
+const LINKABLE_TABS = { myRequests: false, earlyLeave: false, pendingApprovals: true };
 
 // The tab to show on load: the ?tab= value if the user may see it, else My Requests
 export function resolveActiveTab(tab, canApprove) {

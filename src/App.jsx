@@ -24,6 +24,7 @@ const EmployeeTaskReport = lazy(() => import('./pages/employeeTaskReport/Employe
 const ClientTaskReport = lazy(() => import('./pages/clientTaskReport/ClientTaskReport'));
 const Ticket = lazy(() => import('./pages/ticket/Ticket'));
 const TicketTypes = lazy(() => import('./pages/ticketTypes/TicketTypes'));
+const HolidayCalendar = lazy(() => import('./pages/holidayCalendar/HolidayCalendar'));
 const HolidayCalendarAdmin = lazy(() => import('./pages/holidayCalendar/HolidayCalendarAdmin'));
 const Templates = lazy(() => import('./pages/templates/Templates'));
 const GanttChart = lazy(() => import('./pages/ganttChart/GanttChart'));
@@ -162,6 +163,7 @@ export default function App() {
         <Route path="/client/tasks" element={secure(<ClientTask />)} />
         <Route path="/attendance/list" element={secure(<Attendance />)} />
         <Route path="/leaveRequest/list" element={secure(<LeaveRequest />)} />
+        <Route path="/holidayCalendar" element={secure(<HolidayCalendar />)} />
         <Route path="/leaveRegister" element={secure(<LeaveRegister />)} />
         <Route path="/suggestions/list" element={secure(<Suggestions />)} />
         <Route path="/syncHealth/list" element={secure(<SyncHealth />)} />

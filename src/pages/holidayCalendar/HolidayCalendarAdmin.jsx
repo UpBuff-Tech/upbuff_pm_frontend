@@ -1,7 +1,7 @@
 /**
  * Holiday Calendar (Administration) - edit the holidays of a year.
  * Backend: holidays.listYears / holidays.getCalendarAdmin / holidays.saveCalendar
- * (permission holidayCalendar_manage). The Leave Requests "Holiday Calendar" tab, the user
+ * (permission holidayCalendar_manage). The "Holiday Calendar" page of the header, the user
  * dashboard and the attendance calendar read the saved calendar through holidays.getCalendar.
  */
 import { useEffect, useState } from 'react';
