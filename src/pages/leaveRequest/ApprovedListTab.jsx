@@ -80,7 +80,7 @@ export default function ApprovedListTab({ isLoading, requests, filter, employees
                   <td>
                     <span title={item.reason}>{truncate(item.reason, 30)}</span>
                   </td>
-                  <td><RequestStatusBadge status={item.status} isBackdated={item.isBackdated} /></td>
+                  <td><RequestStatusBadge status={item.status} isBackdated={item.isBackdated} noApprovalNeeded={item.noApprovalNeeded} /></td>
                   <td>{item.approvedByName}</td>
                   <td>{formatDateTime(item.approvedAt)}</td>
                   <td>

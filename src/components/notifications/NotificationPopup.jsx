@@ -85,7 +85,7 @@ export default function NotificationPopup() {
   const currentPathRef = useRef(currentPath);
   currentPathRef.current = currentPath;
 
-  const { docs } = usePublication('notifications.forUser', [50]);
+  const { docs, ready } = usePublication('notifications.forUser', [50]);
 
   const updateQueue = (nextQueue) => {
     queueRef.current = nextQueue;
@@ -147,7 +147,8 @@ export default function NotificationPopup() {
   }, [currentPath]);
 
   useEffect(() => {
-    if (!userId) return;
+    // Not before the list has loaded: an empty first list would make every old notification look new
+    if (!userId || !ready) return;
 
     const unread = docs
       .filter((n) => n.userId === userId && n.read === false)
@@ -191,7 +192,7 @@ export default function NotificationPopup() {
         if (!autoCloseTimer.current) scheduleAutoClose();
       }, 0);
     }
-  }, [docs, userId]);
+  }, [docs, ready, userId]);
 
   useEffect(() => clearAutoCloseTimer, []);
 

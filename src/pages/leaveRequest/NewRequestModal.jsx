@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { getLeaveTypeLabel, isNewPolicyYear, requestTypesOf } from '../../lib/shared/leaveRequests';
 import { displayStyle, todayDateStr } from './utils';
 
 /**
@@ -68,19 +69,50 @@ function OptionalHolidayPicker({ calendar, value, onChange }) {
   );
 }
 
+const TYPE_ICONS = { casual: 'bx-coffee', sick: 'bx-plus-medical', earned: 'bx-briefcase-alt', maternity: 'bx-heart', wfh: 'bx-home' };
+
+// One line about the chosen type, from the leave policy
+const TYPE_NOTES = {
+  casual: '6 days a year for short breaks. 1 or 2 days only inform management; 3 days or more in a row need approval.',
+  sick: "4 days a year for days when you are unwell. Management is informed; no approval needed.",
+  earned: '14 days a year, credited month by month. Always needs approval, so wait for it before you book anything.',
+  maternity: "26 weeks, counted in calendar days. Needs approval and a doctor's certificate, and can't be joined with other paid leave.",
+  wfh: "Weekends and holidays aren't counted. Needs approval."
+};
+
+/** The type choice for leave from 2027. */
+function PolicyTypeChoice({ year, gender, value, onChange }) {
+  return (
+    <>
+      <div className="lp-types">
+        {requestTypesOf(year, gender).map((type) => (
+          <label key={type} className={'lp-type' + (value === type ? ' is-on' : '')}>
+            <input type="radio" name="requestType" value={type} checked={value === type} onChange={onChange} />
+            <i className={'bx ' + TYPE_ICONS[type]}></i>{getLeaveTypeLabel(type)}
+          </label>
+        ))}
+      </div>
+      <p className="text-muted small mt-2 mb-0"><i className="bx bx-info-circle me-1"></i>{TYPE_NOTES[value]}</p>
+    </>
+  );
+}
+
 /**
  * New / Edit leave request modal.
  * `form` holds the field values ({ editId, type, dayType, fromDate, toDate, reason, optionalDate, fromMin, toMin }),
+ * `gender` the employee's gender (Maternity Leave is only for 'Female'),
  * `daysInfo` the "N working days" note ({ visible, text, warning }),
  * `calendar` the year's holiday calendar (for the "Optional Holiday" choice).
  */
-export default function NewRequestModal({ form, daysInfo, calendar, isSubmitting, onChange, onSubmit }) {
+export default function NewRequestModal({ form, gender, daysInfo, calendar, isSubmitting, onChange, onSubmit }) {
   const fieldChanged = (name) => (event) => onChange(name, event.currentTarget.value);
   const isOptionalHoliday = form.type === 'optionalHoliday';
+  const year = form.fromDate ? moment(form.fromDate).year() : moment().year();
+  const newPolicy = isNewPolicyYear(year);
 
   return (
     <div className="modal fade" id="newRequestModal" tabIndex="-1" aria-hidden="true">
-      <div className="modal-dialog" role="document">
+      <div className="modal-dialog modal-lg" role="document">
         <div className="modal-content">
           <div className="modal-header">
             <h5 className="modal-title" id="newRequestModalTitle">
@@ -99,6 +131,7 @@ export default function NewRequestModal({ form, daysInfo, calendar, isSubmitting
               {/* Request Type */}
               <div className="mb-3">
                 <label className="form-label fw-bold">Request Type <span className="text-danger">*</span></label>
+                {newPolicy ? <PolicyTypeChoice year={year} gender={gender} value={form.type} onChange={fieldChanged('type')} /> : (
                 <div className="d-flex gap-4">
                   <div className="form-check">
                     <input className="form-check-input" type="radio" name="requestType" id="typeLeave" value="leave"
@@ -135,9 +168,13 @@ export default function NewRequestModal({ form, daysInfo, calendar, isSubmitting
                     </div>
                   )}
                 </div>
+                )}
+                {newPolicy && form.type === 'leave' && (
+                  <div className="alert alert-warning py-2 small mt-2 mb-0">Flexi Leave ended with 2026. Please choose one of the leave types above.</div>
+                )}
               </div>
 
-              {isOptionalHoliday ? (
+              {newPolicy ? null : isOptionalHoliday ? (
                 <OptionalHolidayPicker calendar={calendar} value={form.optionalDate} onChange={(date) => onChange('optionalDate', date)} />
               ) : form.type === 'optional' ? (
                 <div className="alert alert-warning py-2 small">
@@ -150,8 +187,8 @@ export default function NewRequestModal({ form, daysInfo, calendar, isSubmitting
               )}
 
               {!isOptionalHoliday && (<>
-              {/* Day Type */}
-              <div className="mb-3">
+              {/* Day Type (maternity leave is always full days) */}
+              <div className={'mb-3' + (form.type === 'maternity' ? ' d-none' : '')}>
                 <label className="form-label fw-bold">Day Type <span className="text-danger">*</span></label>
                 <div className="d-flex gap-4">
                   <div className="form-check">
@@ -196,7 +233,7 @@ export default function NewRequestModal({ form, daysInfo, calendar, isSubmitting
               {/* Reason */}
               <div className="mb-3">
                 <label className="form-label fw-bold" htmlFor="reason">Reason <span className="text-danger">*</span></label>
-                <textarea className="form-control" id="reason" rows="3" placeholder="Enter reason for your request..." required
+                <textarea className="form-control" id="reason" rows="5" placeholder="Enter reason for your request..." required
                   value={form.reason} onChange={fieldChanged('reason')}></textarea>
               </div>
               </>)}

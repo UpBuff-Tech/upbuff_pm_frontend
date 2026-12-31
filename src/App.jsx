@@ -2,12 +2,13 @@
 //   SecureRoute  = the old "secureRoute" group: you must be logged in, otherwise you go to /login.
 //   PublicRoute  = the old "publicRoute" group: a logged-in user who opens /login is sent to "/".
 
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import api from './api/client';
-import { goToLandingPage } from './lib/landingPage';
+import { goToLandingPage, pageAfterLogin } from './lib/landingPage';
 import { Session } from './lib/session';
+import { hasNewPolicyStarted } from './lib/shared/leaveRequests';
 import MainLayout from './layouts/MainLayout';
 import PageLoader from './components/loader/PageLoader';
 
@@ -40,16 +41,26 @@ const ClientTicket = lazy(() => import('./pages/clientTicket/ClientTicket'));
 const ClientTask = lazy(() => import('./pages/clientTask/ClientTask'));
 const Attendance = lazy(() => import('./pages/attendance/Attendance'));
 const LeaveRequest = lazy(() => import('./pages/leaveRequest/LeaveRequest'));
+const EmployeeSummary = lazy(() => import('./pages/leaveRequest/EmployeeSummary'));
 const LeaveRegister = lazy(() => import('./pages/leaveRegister/LeaveRegister'));
+const LeavePolicy = lazy(() => import('./pages/policy/LeavePolicy'));
 const Suggestions = lazy(() => import('./pages/suggestions/Suggestions'));
 const SyncHealth = lazy(() => import('./pages/syncHealth/SyncHealth'));
 const SystemConfig = lazy(() => import('./pages/systemConfig/SystemConfig'));
 const PageNotFound = lazy(() => import('./pages/pageNotFound/PageNotFound'));
 
-/** checkAuthentication(): scroll to top; not logged in -> /login. */
+/**
+ * checkAuthentication(): scroll to top; not logged in -> /login, and back here after the login
+ * (a link in a mail). Not after logging out on this page: the next login starts at the home page.
+ */
 function SecureRoute({ children }) {
-  const { userId, loggingIn } = useAuth();
+  const { user, userId, loggingIn } = useAuth();
   const location = useLocation();
+  const wasLoggedIn = useRef(false);
+
+  useEffect(() => {
+    if (user) wasLoggedIn.current = true;
+  }, [user]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -57,17 +68,18 @@ function SecureRoute({ children }) {
 
   if (!userId && !loggingIn) {
     Session.set('userRole', '');
-    return <Navigate to="/login" replace />;
+    const from = wasLoggedIn.current ? null : location.pathname + location.search;
+    return <Navigate to="/login" replace state={from ? { from } : null} />;
   }
   return <MainLayout>{children}</MainLayout>;
 }
 
-/** loginAuthentication(): logged in and on /login -> "/". */
+/** loginAuthentication(): logged in and on /login -> the page that asked for the login, else "/". */
 function PublicRoute({ children }) {
-  const { userId, loggingIn } = useAuth();
+  const { user, userId, loggingIn } = useAuth();
   const location = useLocation();
   if (loggingIn) return <PageLoader />; // wait until we know
-  if (userId && location.pathname === '/login') return <Navigate to="/" replace />;
+  if (userId && location.pathname === '/login') return <Navigate to={pageAfterLogin(location, user) || '/'} replace />;
   return <MainLayout>{children}</MainLayout>;
 }
 
@@ -121,6 +133,13 @@ function SignOut() {
 }
 
 const secure = (page) => <SecureRoute>{page}</SecureRoute>;
+/**
+ * The page about the new leave policy: until it starts, its link leads to the home page.
+ * Goes inside secure(): around it, React would build the whole layout again on the way in and out.
+ */
+function FromNewPolicy({ children }) {
+  return hasNewPolicyStarted() ? children : <Navigate to="/" replace />;
+}
 const open = (page) => <PublicRoute>{page}</PublicRoute>;
 
 export default function App() {
@@ -163,8 +182,10 @@ export default function App() {
         <Route path="/client/tasks" element={secure(<ClientTask />)} />
         <Route path="/attendance/list" element={secure(<Attendance />)} />
         <Route path="/leaveRequest/list" element={secure(<LeaveRequest />)} />
+        <Route path="/employeeSummary" element={secure(<EmployeeSummary />)} />
         <Route path="/holidayCalendar" element={secure(<HolidayCalendar />)} />
         <Route path="/leaveRegister" element={secure(<LeaveRegister />)} />
+        <Route path="/policy/leave" element={secure(<FromNewPolicy><LeavePolicy /></FromNewPolicy>)} />
         <Route path="/suggestions/list" element={secure(<Suggestions />)} />
         <Route path="/syncHealth/list" element={secure(<SyncHealth />)} />
         <Route path="/systemConfig/list" element={secure(<SystemConfig />)} />

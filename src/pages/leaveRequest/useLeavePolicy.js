@@ -4,7 +4,9 @@
  *
  *   const policy = useLeavePolicy();
  *   policy.calendar   { year, defined, fixed, optional, optionalAllowed, flexiDays, totalPaidDaysOff, mySelection }
+ *                     newPolicy = casual / sick / earned leave (from 2027) instead of flexi leave and optional holidays
  *   policy.balance    { flexiTotal, flexiUsed, flexiPending, flexiRemaining, lossOfPayDays, optionalSelected, ... }
+ *                     from 2027 also types: { casual, sick, earned: { total, used, pending, available }, carryForward, encash }
  *   policy.holidays   Set of yyyy-MM-dd days that are holidays for me (fixed + my optional picks)
  *   policy.reload()   after a request was created / edited / cancelled
  *   policy.saveOptional(dates)  -> Promise
@@ -13,18 +15,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import moment from 'moment';
 import api from '../../api/client';
 
-export function useLeavePolicy() {
+/** `year` = the calendar to load; the balance is always this year's. */
+export function useLeavePolicy(year = moment().year()) {
   const [calendar, setCalendar] = useState(null);
   const [balance, setBalance] = useState(null);
 
   const reload = useCallback(() => {
-    api.call('holidays.getCalendar', moment().year(), (err, data) => {
+    api.call('holidays.getCalendar', year, (err, data) => {
       if (!err && data) setCalendar(data);
     });
     api.call('userDashboard.getSummary', (err, data) => {
       if (!err && data) setBalance(data.balance);
     });
-  }, []);
+  }, [year]);
 
   useEffect(() => {
     reload();
@@ -96,4 +99,18 @@ export function describeRequestDays({ fromDate, toDate, dayType, type, policy, o
   }
 
   return { text, warning: lopDays > 0, lopDays };
+}
+
+/**
+ * The same note for the leave types from 2027, from the server's answer (leaveRequests.preview):
+ * { text, warning, needsApproval }.
+ */
+export function describePreview(type, { days, needsApproval, available, error }) {
+  if (error) return { text: error, warning: true, needsApproval };
+  const count = `${fmtDays(days)} ${type === 'maternity' ? 'calendar' : 'working'} day${days === 1 ? '' : 's'}`;
+  const left = available === null || available === undefined ? '' : ` · ${fmtDays(available - days)} day${available - days === 1 ? '' : 's'} left after this`;
+  const approval = needsApproval
+    ? 'Needs management approval. Days taken without approval are Loss of Pay.'
+    : 'No approval needed. Management will be informed.';
+  return { text: `${count}${left}. ${type === 'maternity' ? "Needs management approval and a doctor's certificate." : approval}`, warning: false, needsApproval };
 }

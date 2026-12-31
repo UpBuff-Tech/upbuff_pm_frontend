@@ -3,13 +3,15 @@
  * The parent keeps the list of hidden section keys and saves it (see UserDashboard).
  */
 import { useEffect, useRef, useState } from 'react';
+import { isNewPolicyYear } from '../../lib/shared/leaveRequests';
 
 /** Every section of My Dashboard. The key is what gets saved on the user, so never rename one. */
 export const DASHBOARD_SECTIONS = [
-  { key: 'tiles', label: 'Today tiles', detail: 'Attendance, task hours, flexi days, next holiday' },
+  { key: 'tiles', label: 'Today tiles', detail: 'Attendance, task hours, leave left, next holiday' },
   { key: 'myWork', label: 'My tasks & tickets', detail: 'Open work assigned to you' },
-  { key: 'timeOff', label: 'Time off balance', detail: 'Fixed, optional and flexi days' },
-  { key: 'optionalHolidays', label: 'Optional holiday picker', detail: 'Choose your optional holidays' },
+  { key: 'timeOff', label: 'Time off balance', detail: 'Holidays and leave of this year' },
+  // There are no optional holidays from 2027
+  ...(isNewPolicyYear(new Date().getFullYear()) ? [] : [{ key: 'optionalHolidays', label: 'Optional holiday picker', detail: 'Choose your optional holidays' }]),
   { key: 'calendar', label: 'My calendar', detail: 'Holidays, leave and attendance' },
   { key: 'myWeek', label: 'My week', detail: 'Hours at work each day this week' },
   { key: 'teamToday', label: 'Team today', detail: "Who is in, remote or on leave" },

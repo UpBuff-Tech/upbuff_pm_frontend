@@ -37,6 +37,7 @@ const EMPTY_CONFIRM = {
 // each), so they are left out here; View and Edit load the full user through user.dataGets.
 const TABLE_FIELDS = {
   'profile.firstName': 1,
+  'profile.gender': 1,
   username: 1,
   active: 1,
   contactNo: 1,

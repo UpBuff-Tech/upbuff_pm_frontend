@@ -7,6 +7,7 @@ import { RequestDetailBody, RequestDetailHeader } from './ApprovalDetailModal';
 // Status pill of a processed request.
 function ProcessedStatusPill({ request }) {
   if (isBackdatedApproved(request)) return <Pill tone="purple" icon="bx-history">Backdated</Pill>;
+  if (request.status === 'approved' && request.noApprovalNeeded) return <Pill tone="cyan" dot>Informed, no approval needed</Pill>;
   if (request.status === 'approved') return <Pill tone="green" dot>Approved</Pill>;
   if (request.status === 'cancelled') return <Pill tone="gray" dot>Cancelled</Pill>;
   return <Pill tone="red" dot>Rejected</Pill>;

@@ -17,6 +17,7 @@ const VALID_IMAGE_TYPES = ['image/gif', 'image/jpeg', 'image/png', 'image/jpg'];
  */
 export const EMPTY_CREATE_FORM = {
   userName: '',
+  gender: '',
   userContact: '',
   personalEmail: '',
   companyEmail: '',
@@ -46,6 +47,7 @@ export const EMPTY_CREATE_FORM = {
 export const EMPTY_EDIT_FORM = {
   id: '',                    // the user being edited (the hidden input .id)
   editUserName: '',
+  editGender: '',
   editUserLoginName: '',
   editUserContact: '',
   editPersonalEmail: '',
@@ -180,6 +182,7 @@ export function pickAttachments(event, tooLargeMessage) {
 export function buildNewEmployee(form, profilePhoto, attachments) {
   return {
     name: $.trim(form.userName),
+    gender: form.gender,
     contact: $.trim(form.userContact),
     personalEmail: $.trim(form.personalEmail),
     companyEmail: $.trim(form.companyEmail),
@@ -208,6 +211,7 @@ export function editFormValues(id, user) {
   const values = {
     id: id,
     editUserName: editFullName || user.username || '',
+    editGender: user.profile?.gender || '',
     editUserLoginName: user.username || '',
     editUserContact: user.contactNo || '',
     editPersonalEmail: accountEmail || user.emailAddress || '',

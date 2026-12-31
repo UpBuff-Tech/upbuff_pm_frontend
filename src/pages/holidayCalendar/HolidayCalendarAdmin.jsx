@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import moment from 'moment';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
+import { isNewPolicyYear } from '../../lib/shared/leaveRequests';
 import { Skeleton } from '../../components/skeleton/Skeleton';
 import './holidayCalendar.css';
 
@@ -175,6 +176,7 @@ export default function HolidayCalendarAdmin() {
     );
   }
 
+  const newPolicy = isNewPolicyYear(year); // only company holidays; leave follows the leave policy
   const total = fixed.length + (Number(optionalAllowed) || 0) + (Number(flexiDays) || 0);
 
   return (
@@ -183,7 +185,7 @@ export default function HolidayCalendarAdmin() {
       <div className="hc-header">
         <div>
           <h4 className="fw-bold mb-1">Holiday Calendar</h4>
-          <p className="text-muted mb-0">Fixed holidays, the optional holiday pool and flexi days of each year</p>
+          <p className="text-muted mb-0">{newPolicy ? 'The company holidays of each year' : 'Fixed holidays, the optional holiday pool and flexi days of each year'}</p>
         </div>
         <div className="d-flex align-items-center gap-2">
           <select className="form-select" style={{ width: 120 }} value={year} aria-label="Year"
@@ -210,9 +212,9 @@ export default function HolidayCalendarAdmin() {
                 {info.updatedByName && <> by {info.updatedByName}</>}
               </span>
             ) : (
-              <span><i className="bx bx-info-circle me-1"></i>No calendar for {year} yet. Add the holidays and save to publish it.</span>
+              <span><i className="bx bx-info-circle me-1"></i>No calendar for {year} yet. {newPolicy ? 'Employees see "Holiday dates will be updated shortly" until you save it.' : 'Add the holidays and save to publish it.'}</span>
             )}
-            <span className="hc-total">{total} paid days off in total</span>
+            <span className="hc-total">{newPolicy ? `${fixed.length} of 6 company holidays` : `${total} paid days off in total`}</span>
           </div>
 
           {/* Fixed holidays */}
@@ -231,6 +233,11 @@ export default function HolidayCalendarAdmin() {
             </div>
           </div>
 
+          {newPolicy && fixed.length > 6 && (
+            <div className="alert alert-warning py-2">The leave policy gives 6 company holidays a year, and this list has {fixed.length}.</div>
+          )}
+
+          {!newPolicy && (<>
           {/* Optional holiday pool */}
           <div className="card mb-4">
             <div className="card-header hc-card-head">
@@ -271,6 +278,8 @@ export default function HolidayCalendarAdmin() {
               </div>
             </div>
           </div>
+
+          </>)}
 
           <div className="text-end">
             <button type="button" className="btn btn-primary" disabled={saving} onClick={save}>

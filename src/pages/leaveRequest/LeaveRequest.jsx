@@ -9,17 +9,16 @@ import moment from 'moment';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { getUserDisplayName, readBackdatedRows, resolveActiveTab } from './leaveRequestHelpers';
-import { useLeavePolicy, describeRequestDays } from './useLeavePolicy';
+import { useLeavePolicy, describePreview, describeRequestDays } from './useLeavePolicy';
+import { getLeaveTypeLabel, isNewPolicyType, isNewPolicyYear, requestTypesOf } from '../../lib/shared/leaveRequests';
 import { PolicySummary } from './LeavePolicyPanels';
 import EarlyLeaveTab from './EarlyLeaveTab';
 import MyRequestsTab from './MyRequestsTab';
 import PendingApprovalsTab from './PendingApprovalsTab';
 import ApprovedListTab from './ApprovedListTab';
-import EmployeeSummaryTab from './EmployeeSummaryTab';
 import NewRequestModal from './NewRequestModal';
 import BackdatedModal from './BackdatedModal';
 import ViewRequestModal from './ViewRequestModal';
-import ApprovalModal from './ApprovalModal';
 import CancelApprovedModal from './CancelApprovedModal';
 import ApprovedItemDetailModal from './ApprovedItemDetailModal';
 import ApprovalDetailModal from './ApprovalDetailModal';
@@ -39,12 +38,6 @@ const PAGE_STYLES = `
     .leave-action-btns .btn i {
       font-size: 0.9rem;
     }
-    /* Backdated entries: distinct colour from every other status so they stand out */
-    .badge-backdated {
-      background-color: #7c3aed;
-      color: #fff;
-      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
-    }
     tr.leave-row-backdated > td {
       background-color: rgba(124, 58, 237, 0.07);
     }
@@ -58,7 +51,7 @@ const todayIsoDate = () => new Date().toISOString().split('T')[0];
 
 const emptyRequestForm = () => ({
   editId: '',
-  type: 'leave',
+  type: requestTypesOf(moment().year())[0],
   dayType: 'full',
   fromDate: '',
   toDate: '',
@@ -71,6 +64,7 @@ const emptyRequestForm = () => ({
 
 export default function LeaveRequest() {
   const { user, userId } = useAuth();
+  const gender = user?.profile?.gender;
   const policy = useLeavePolicy();
   const navigate = useNavigate();
 
@@ -97,21 +91,20 @@ export default function LeaveRequest() {
   // New / edit request modal
   const [requestForm, setRequestForm] = useState(emptyRequestForm);
   const [daysInfo, setDaysInfo] = useState({ visible: false, text: '', warning: false });
+  const latestPreview = useRef(0); // so an older preview arriving late is ignored
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // View / approval / cancel modals
   const [viewingRequest, setViewingRequest] = useState(null);
-  const [approval, setApproval] = useState({ requestId: '', action: '' });
-  const [approvalRemarks, setApprovalRemarks] = useState('');
-  const [isProcessingApproval, setIsProcessingApproval] = useState(false);
   const [cancelApprovedId, setCancelApprovedId] = useState('');
   const [cancelApprovedRemarks, setCancelApprovedRemarks] = useState('');
   const [isCancellingApproved, setIsCancellingApproved] = useState(false);
   const [detailRequest, setDetailRequest] = useState(null);
+  const [detailLeave, setDetailLeave] = useState({ data: null, failed: false }); // the employee's leave, for the approver
+  const latestDetailLeave = useRef(0); // so the answer for a request opened before is ignored
   const [detailRemarks, setDetailRemarks] = useState('');
   const [detailBusyAction, setDetailBusyAction] = useState(null);
   const [approvedItem, setApprovedItem] = useState(null);
-  const [summaryOpenCount, setSummaryOpenCount] = useState(0); // goes up each time the Employee Summary tab is clicked
 
   // The filter values as last chosen, so a reload started from a server callback uses the current ones.
   const approvedFilterRef = useRef(approvedFilter);
@@ -232,7 +225,7 @@ export default function LeaveRequest() {
           // All active employees for the backdated entry picker
           api.call('user.getActiveUsers', (err, users) => {
             if (!err && users) {
-              setActiveUsers(users.map(activeUser => ({ _id: activeUser._id, name: getUserDisplayName(activeUser) })));
+              setActiveUsers(users.map(activeUser => ({ _id: activeUser._id, name: getUserDisplayName(activeUser), gender: activeUser.profile?.gender })));
             }
           });
         }
@@ -247,6 +240,21 @@ export default function LeaveRequest() {
 
   // Refresh the "N working days" note of the request form (weekends, my holidays and the flexi balance)
   const updateDaysInfo = (form) => {
+    const previewId = ++latestPreview.current;
+    if (isNewPolicyType(form.type)) {
+      if (!form.fromDate || !form.toDate) {
+        setDaysInfo((old) => ({ ...old, visible: false }));
+        return;
+      }
+      // The server knows the balance of each type and month
+      const { type, dayType, fromDate, toDate } = form;
+      api.call('leaveRequests.preview', { type, dayType, fromDate: new Date(fromDate), toDate: new Date(toDate) }, form.editId || null, (error, result) => {
+        if (previewId !== latestPreview.current) return;
+        if (error || !result) setDaysInfo((old) => ({ ...old, visible: false }));
+        else setDaysInfo({ visible: true, ...describePreview(type, result) });
+      });
+      return;
+    }
     const info = describeRequestDays({ ...form, policy });
     if (!info) {
       setDaysInfo((old) => ({ ...old, visible: false }));
@@ -265,6 +273,11 @@ export default function LeaveRequest() {
         next.toDate = value;
       }
     }
+
+    // The leave types depend on the year of the leave
+    const types = requestTypesOf(next.fromDate ? moment(next.fromDate).year() : moment().year(), gender);
+    if (name === 'fromDate' && !types.includes(next.type)) next.type = types[0];
+    if (next.type === 'maternity') next.dayType = 'full';
     setRequestForm(next);
 
     if (name === 'fromDate' || name === 'toDate' || name === 'dayType' || name === 'type') {
@@ -334,7 +347,8 @@ export default function LeaveRequest() {
         return;
       }
 
-      toastr.success(editId ? 'Request updated successfully' : 'Request submitted successfully');
+      if (isNewPolicyType(type) && daysInfo.needsApproval === false) toastr.success(`${getLeaveTypeLabel(type)} saved. Management has been informed.`);
+      else toastr.success(editId ? 'Request updated successfully' : 'Request submitted successfully');
       $('#newRequestModal').modal('hide');
       loadMyRequests();
     });
@@ -377,7 +391,7 @@ export default function LeaveRequest() {
     event.preventDefault();
     // Requesters can only record their own leave, so their name is the only option
     if (!canApprove) {
-      setActiveUsers([{ _id: userId, name: getUserDisplayName(user || {}) }]);
+      setActiveUsers([{ _id: userId, name: getUserDisplayName(user || {}), gender }]);
     }
     // Start the backdated modal fresh with a single empty row.
     setBackdatedReview(null);
@@ -478,10 +492,16 @@ export default function LeaveRequest() {
     }
   };
 
+  // A button of the view popup that opens another popup: that one waits until the first is closed
+  const afterViewing = (action) => (event, requestId) => {
+    event.preventDefault();
+    $('#viewRequestModal').one('hidden.bs.modal', () => action(event, requestId)).modal('hide');
+  };
+
   const cancelRequest = async (event, requestId) => {
     event.preventDefault();
 
-    if (await fxConfirm('Are you sure you want to cancel this request?', { tone: 'danger', title: 'Cancel request?', confirmText: 'Cancel request' })) {
+    if (await fxConfirm('Are you sure you want to cancel this request?', { tone: 'danger', title: 'Cancel request?', confirmText: 'Yes, cancel it', cancelText: 'Keep request' })) {
       api.call('leaveRequests.cancel', requestId, (error, result) => {
         if (error) {
           toastr.error(error.reason || 'Failed to cancel request');
@@ -524,12 +544,22 @@ export default function LeaveRequest() {
 
   // ------------------------------------------------------------ pending approvals
 
+  const loadDetailLeave = (request) => {
+    const loadId = ++latestDetailLeave.current;
+    setDetailLeave({ data: null, failed: false });
+    api.call('leaveRequests.getEmployeeLeave', request.userId, moment(request.fromDate).year(), (error, result) => {
+      if (loadId !== latestDetailLeave.current) return;
+      setDetailLeave({ data: error ? null : result, failed: !!error || !result });
+    });
+  };
+
   const viewApproval = (event, requestId) => {
     event.preventDefault();
     const request = pendingApprovals.find(r => r._id === requestId);
 
     if (request) {
       setDetailRequest(request);
+      loadDetailLeave(request);
       // Clear remarks
       setDetailRemarks('');
 
@@ -556,39 +586,6 @@ export default function LeaveRequest() {
 
       toastr.success(isApprove ? 'Request approved successfully' : 'Request rejected successfully');
       $('#approvalDetailModal').modal('hide');
-      reloadAfterProcessing();
-    });
-  };
-
-  // Approve / reject from the table row: prompt for remarks first
-  const openApproval = (event, requestId, action) => {
-    event.preventDefault();
-    setApproval({ requestId, action });
-    setApprovalRemarks('');
-    $('#approvalModal').modal('show');
-  };
-
-  const confirmApproval = (event) => {
-    event.preventDefault();
-
-    const requestId = approval.requestId;
-    const action = approval.action;
-    const remarks = approvalRemarks.trim();
-
-    setIsProcessingApproval(true);
-
-    const methodName = action === 'approve' ? 'leaveRequests.approve' : 'leaveRequests.reject';
-
-    api.call(methodName, requestId, remarks, (error, result) => {
-      setIsProcessingApproval(false);
-
-      if (error) {
-        toastr.error(error.reason || 'Failed to process request');
-        return;
-      }
-
-      toastr.success(`Request ${action === 'approve' ? 'approved' : 'rejected'} successfully`);
-      $('#approvalModal').modal('hide');
       reloadAfterProcessing();
     });
   };
@@ -631,7 +628,7 @@ export default function LeaveRequest() {
         <div className="d-flex justify-content-between align-items-center mb-4">
           <div>
             <h4 className="fw-bold mb-1">Leave Requests</h4>
-            <p className="text-muted mb-0">Flexi leave, work from home and early leaving</p>
+            <p className="text-muted mb-0">{isNewPolicyYear(moment().year()) ? (gender === 'Female' ? 'Casual, sick, earned and maternity leave' : 'Casual, sick and earned leave') : 'Flexi leave'}, work from home and early leaving</p>
           </div>
           <div className="d-flex gap-2">
             <button type="button" className="btn btn-outline-primary" id="backdatedEntryBtn" title="Record a past leave that was missed"
@@ -674,12 +671,6 @@ export default function LeaveRequest() {
                   <i className="bx bx-history me-1"></i>Approved List
                 </button>
               </li>
-              <li className="nav-item">
-                <button className="nav-link" data-bs-toggle="tab" data-bs-target="#employeeSummary" type="button"
-                  onClick={() => setSummaryOpenCount((count) => count + 1)}>
-                  <i className="bx bx-group me-1"></i>Employee Summary
-                </button>
-              </li>
             </>
           )}
         </ul>
@@ -694,9 +685,6 @@ export default function LeaveRequest() {
                   requests={myRequests}
                   onNewRequest={openNewRequest}
                   onView={viewRequest}
-                  onEdit={editRequest}
-                  onCancel={cancelRequest}
-                  onCancelApproved={openCancelApproved}
                 />
               </div>
             </div>
@@ -717,8 +705,6 @@ export default function LeaveRequest() {
                       isLoading={isLoadingApprovals}
                       requests={pendingApprovals}
                       onView={viewApproval}
-                      onApprove={(event, requestId) => openApproval(event, requestId, 'approve')}
-                      onReject={(event, requestId) => openApproval(event, requestId, 'reject')}
                     />
                   </div>
                 </div>
@@ -741,15 +727,6 @@ export default function LeaveRequest() {
                   </div>
                 </div>
               </div>
-
-              {/* Employee Summary Tab */}
-              <div className="tab-pane fade" id="employeeSummary" role="tabpanel">
-                <div className="card">
-                  <div className="card-body">
-                    <EmployeeSummaryTab openCount={summaryOpenCount} />
-                  </div>
-                </div>
-              </div>
             </>
           )}
         </div>
@@ -758,6 +735,7 @@ export default function LeaveRequest() {
       <NewRequestModal
         form={requestForm}
         daysInfo={daysInfo}
+        gender={gender}
         calendar={policy.calendar}
         isSubmitting={isSubmitting}
         onChange={changeRequestForm}
@@ -779,15 +757,11 @@ export default function LeaveRequest() {
         onSave={saveBackdatedEntries}
       />
 
-      <ViewRequestModal request={viewingRequest} />
-
-      <ApprovalModal
-        requestId={approval.requestId}
-        action={approval.action}
-        remarks={approvalRemarks}
-        isProcessing={isProcessingApproval}
-        onRemarksChange={setApprovalRemarks}
-        onConfirm={confirmApproval}
+      <ViewRequestModal
+        request={viewingRequest}
+        onEdit={afterViewing(editRequest)}
+        onCancel={afterViewing(cancelRequest)}
+        onCancelApproved={afterViewing(openCancelApproved)}
       />
 
       <CancelApprovedModal
@@ -802,6 +776,9 @@ export default function LeaveRequest() {
 
       <ApprovalDetailModal
         request={detailRequest}
+        leave={detailLeave.data}
+        leaveFailed={detailLeave.failed}
+        onReloadLeave={() => loadDetailLeave(detailRequest)}
         remarks={detailRemarks}
         busyAction={detailBusyAction}
         onRemarksChange={setDetailRemarks}

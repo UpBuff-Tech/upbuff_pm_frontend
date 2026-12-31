@@ -1,14 +1,15 @@
-import { goToLandingPage, resolveLandingPage } from '../../lib/landingPage';
+import { goToLandingPage, pageAfterLogin, resolveLandingPage } from '../../lib/landingPage';
 import api from '../../api/client';
 import { Session } from '../../lib/session';
 
 /**
- * Logs the user in with the values of the login form and opens the home page of their role.
+ * Logs the user in with the values of the login form and opens the page they came for
+ * (a link in a mail), else the home page of their role.
  * @param target the login form
- * @param login, logout from useAuth(); navigate from useNavigate();
+ * @param login, logout from useAuth(); navigate from useNavigate(); location from useLocation();
  *        setSigningIn(true|false) switches the "Sign in" button to "Signing in..."
  */
-export const loginUser = async (target, { login, logout, navigate, setSigningIn }) => {
+export const loginUser = async (target, { login, logout, navigate, location, setSigningIn }) => {
   const username = target.username;
   const password = target.password;
   setSigningIn(true);
@@ -53,6 +54,13 @@ export const loginUser = async (target, { login, logout, navigate, setSigningIn 
       }
       navigate('/client/dashboard');
     });
+    return;
+  }
+
+  const from = pageAfterLogin(location, user);
+  if (from) {
+    Session.setPersistent('loginCompanyId', user.companyId); // "/" does this for the others
+    navigate(from, { replace: true });
     return;
   }
 

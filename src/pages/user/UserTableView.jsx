@@ -14,6 +14,7 @@ export default function UserTableView({ users, visible, rolesList, userCan, onVi
           <tr>
             <th style={CELL_STYLE} width="5%;">Sl No</th>
             <th style={CELL_STYLE} width="15%;">Name</th>
+            <th style={CELL_STYLE} width="8%;">Gender</th>
             <th style={CELL_STYLE} width="12%;">Contact</th>
             <th style={CELL_STYLE} width="18%;">Email</th>
             <th style={CELL_STYLE} width="12%;">Username</th>
@@ -31,6 +32,9 @@ export default function UserTableView({ users, visible, rolesList, userCan, onVi
               </td>
               <td style={CELL_STYLE}>
                 {user.profile && user.profile.firstName}
+              </td>
+              <td style={CELL_STYLE}>
+                {user.profile?.gender || <span className="text-muted">Not set</span>}
               </td>
               <td style={CELL_STYLE}>
                 {user.contactNo}

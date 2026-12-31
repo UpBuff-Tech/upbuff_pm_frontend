@@ -12,6 +12,43 @@ import './leavePolicy.css';
 
 const todayKey = () => moment().format('YYYY-MM-DD');
 
+/** Shown until the holidays of a year are published. */
+export function HolidaysComingSoon({ year }) {
+  return (
+    <div className="lp-soon">
+      <i className="bx bx-calendar-star"></i>
+      <strong>Holiday dates will be updated shortly</strong>
+      <span>You get 6 company holidays in {year}. The exact dates are not confirmed yet and will be shown here once they are.</span>
+    </div>
+  );
+}
+
+const LEAVE_TILES = [
+  { key: 'casual', label: 'Casual leave', icon: 'bx-coffee', tone: 'indigo' },
+  { key: 'sick', label: 'Sick leave', icon: 'bx-plus-medical', tone: 'rose' },
+  { key: 'earned', label: 'Earned leave', icon: 'bx-briefcase-alt', tone: 'green' }
+];
+
+/** Balance of one leave type (from 2027). */
+function LeaveTile({ label, icon, tone, balance }) {
+  const { total, used, pending, available, credited, carried } = balance;
+  const share = (days) => (total ? Math.min(100, (days / total) * 100) : 0);
+  return (
+    <Tile tone={tone} icon={icon} label={label}>
+      <div className="lp-big">{fmtDays(available)}<small> of {fmtDays(total)} days left</small></div>
+      <div className="lp-meter" role="img" aria-label={`${fmtDays(used)} used, ${fmtDays(pending)} pending of ${fmtDays(total)}`}>
+        <span className="is-used" style={{ width: share(used) + '%' }}></span>
+        <span className="is-pending" style={{ width: Math.min(100 - share(used), share(pending)) + '%' }}></span>
+      </div>
+      <div className="lp-sub">
+        <span><i className="lp-dot is-used"></i>{fmtDays(used)} used</span>
+        <span><i className="lp-dot is-pending"></i>{fmtDays(pending)} pending</span>
+        {credited !== undefined && <span title="14 days a year: 1 a month, 2 in June and December">{fmtDays(credited)} credited so far{carried > 0 ? ` + ${fmtDays(carried)} carried` : ''}</span>}
+      </div>
+    </Tile>
+  );
+}
+
 function Tile({ tone, icon, label, children, action }) {
   return (
     <div className={'lp-tile lp-' + tone}>
@@ -36,6 +73,7 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
     );
   }
 
+  const types = balance.types; // casual, sick and earned leave (from 2027)
   const total = balance.flexiTotal || 0;
   const usedPct = total ? Math.min(100, (balance.flexiUsed / total) * 100) : 0;
   const pendingPct = total ? Math.min(100 - usedPct, (balance.flexiPending / total) * 100) : 0;
@@ -53,6 +91,7 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
 
   return (
     <div className="lp-tiles mb-4">
+      {types ? LEAVE_TILES.map((tile) => <LeaveTile key={tile.key} {...tile} balance={types[tile.key]} />) : (<>
       <Tile tone="indigo" icon="bx-calendar-heart" label="Flexi leave">
         <div className="lp-big">{fmtDays(balance.flexiRemaining)}<small> of {total} days left</small></div>
         <div className="lp-meter" role="img" aria-label={`${fmtDays(balance.flexiUsed)} used, ${fmtDays(balance.flexiPending)} pending of ${total}`}>
@@ -76,6 +115,7 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
           ? `Pick ${calendar.optionalAllowed - picked} more from ${calendar.optional.length} dates`
           : 'All optional holidays chosen'}</div>
       </Tile>
+      </>)}
 
       <Tile tone="green" icon="bx-gift" label="Next holiday">
         {next ? (
@@ -85,8 +125,8 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
               {moment(next.date).format('ddd, DD MMM')} · {daysToNext === 0 ? 'today' : daysToNext === 1 ? 'tomorrow' : `in ${daysToNext} days`}
             </div>
           </>
-        ) : <div className="lp-sub mt-2">No more holidays this year</div>}
-        <div className="lp-sub">{calendar.totalPaidDaysOff} paid days off in {calendar.year}</div>
+        ) : <div className="lp-sub mt-2">{calendar.defined ? 'No more holidays this year' : `The ${calendar.year} holiday dates will be updated shortly`}</div>}
+        {calendar.defined && <div className="lp-sub">{types ? `${calendar.fixed.length} company holidays` : `${calendar.totalPaidDaysOff} paid days off`} in {calendar.year}</div>}
       </Tile>
 
       <Tile tone="amber" icon="bx-list-check" label="My requests">
@@ -95,8 +135,67 @@ export function PolicySummary({ policy, stats, onChooseOptional }) {
           <span>{stats.approved} approved</span>
           <span>{stats.rejected} rejected</span>
           <span>{fmtDays(stats.wfh)} WFH days</span>
+          {types && types.lopDays > 0 && <span className="lp-lop" title="Leave taken without the approval it needed"><i className="bx bx-error-circle"></i>{fmtDays(types.lopDays)} LOP</span>}
         </div>
       </Tile>
+    </div>
+  );
+}
+
+const POLICY_ROWS = [
+  { name: 'Casual Leave', days: '6 days', rule: '1 or 2 days: inform management. 3 days or more: get approval first. Unused days lapse on 31 December.' },
+  { name: 'Sick Leave', days: '4 days', rule: 'For days when you are unwell. Unused days lapse on 31 December.' },
+  { name: 'Earned Leave', days: '14 days', rule: '1 a month, 2 in June and December. Always needs approval. Up to 6 unused days carry forward, the rest are encashed.' },
+  { name: 'Maternity Leave', days: '26 weeks', rule: "Needs a doctor's certificate. Can't be joined with other paid leave." }
+];
+
+/** The Holiday Calendar page from 2027: the company holidays and the leave policy in short. */
+function NewPolicyPanel({ calendar }) {
+  const today = todayKey();
+  return (
+    <div className="lp-calendar">
+      <div className="row g-3">
+        <div className="col-lg-5">
+          <div className="card h-100">
+            <div className="lp-card-head">
+              <div>
+                <h6>Company holidays {calendar.year}</h6>
+                <small>Office closed · no request needed</small>
+              </div>
+              {calendar.defined && <span className="lp-count">{calendar.fixed.length}</span>}
+            </div>
+            {!calendar.defined || calendar.fixed.length === 0 ? <HolidaysComingSoon year={calendar.year} /> : (
+              <ul className="lp-list">
+                {calendar.fixed.map((h) => (
+                  <li key={h.date} className={h.date < today ? 'is-past' : ''}>
+                    <span className="lp-date"><small>{moment(h.date).format('MMM')}</small><strong>{moment(h.date).format('DD')}</strong></span>
+                    <span className="lp-name"><strong>{h.name}</strong><small>{h.day}</small></span>
+                    {h.date < today ? <span className="lp-tag">Passed</span> : h.date === today ? <span className="lp-tag is-today">Today</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <div className="col-lg-7">
+          <div className="card h-100">
+            <div className="lp-card-head">
+              <div>
+                <h6>Leave policy {calendar.year}</h6>
+                <small>Leave that needs approval but is taken without it is Loss of Pay</small>
+              </div>
+            </div>
+            <ul className="lp-list">
+              {POLICY_ROWS.map((row) => (
+                <li key={row.name}>
+                  <span className="lp-name"><strong>{row.name}</strong><small>{row.rule}</small></span>
+                  <span className="lp-policy-days">{row.days}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -114,6 +213,7 @@ export function HolidayCalendarPanel({ policy }) {
   if (!calendar) {
     return <div className="card"><div className="card-body"><Skeleton height={18} width="30%" /><Skeleton className="mt-3" height={220} /></div></div>;
   }
+  if (calendar.newPolicy) return <NewPolicyPanel calendar={calendar} />;
   if (!calendar.defined) {
     return (
       <div className="card"><div className="card-body text-center text-muted py-5">

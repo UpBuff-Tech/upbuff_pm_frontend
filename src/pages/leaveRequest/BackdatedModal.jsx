@@ -1,6 +1,6 @@
-import { getLeaveTypeLabel } from '../../lib/shared/leaveRequests';
+import { getLeaveTypeLabel, isNewPolicyType } from '../../lib/shared/leaveRequests';
 import { requestListHelpers, todayDateStr } from './utils';
-import { LEAVE_TYPE_OPTIONS, leaveTypeBadgeClass } from './leaveRequestHelpers';
+import { backdatedTypeOptions, leaveTypeBadgeClass } from './leaveRequestHelpers';
 import BackdatedEntryRow from './BackdatedEntryRow';
 
 const { formatDate } = requestListHelpers;
@@ -16,6 +16,10 @@ export default function BackdatedModal({
 }) {
   const isBackdatedReview = !!review;
   const reviewEntries = review || [];
+  const typeOptions = backdatedTypeOptions();
+  // Employees can't approve their own leave: from 2027 what needs approval still goes to an approver
+  const mayWait = lockEmployee && (review ? reviewEntries.some((entry) => isNewPolicyType(entry.type)) : typeOptions.some((option) => isNewPolicyType(option.value)));
+  const waitNote = 'Earned Leave' + (users.some((user) => user.gender === 'Female') ? ', Maternity Leave' : '') + ' and Casual Leave of 3 days or more will wait for approval.';
 
   return (
     <div className="modal fade" id="backdatedModal" tabIndex="-1" aria-hidden="true" data-backdrop="static">
@@ -32,7 +36,7 @@ export default function BackdatedModal({
             <div className={isBackdatedReview ? 'd-none' : ''}>
               <div className="alert alert-info py-2 mb-3">
                 <i className="bx bx-info-circle me-1"></i>
-                Record past leaves that were missed. Entries are saved as approved and marked <strong>Backdated</strong>.
+                Record past leaves that were missed. Entries are saved as approved and marked <strong>Backdated</strong>.{mayWait && <> {waitNote}</>}
               </div>
               <div className="table-responsive">
                 <table className="table table-sm align-middle mb-2">
@@ -57,7 +61,6 @@ export default function BackdatedModal({
                         rowKey={row.key}
                         rowNumber={index + 1}
                         users={users}
-                        types={LEAVE_TYPE_OPTIONS}
                         maxDate={todayDateStr()}
                         lockEmployee={lockEmployee}
                         defaults={row.defaults}
@@ -78,7 +81,7 @@ export default function BackdatedModal({
                 <div className="alert alert-warning py-2 mb-3">
                   <i className="bx bx-error me-1"></i>
                   You are adding <strong>{reviewEntries.length} backdated entr{reviewEntries.length === 1 ? 'y' : 'ies'}</strong>.
-                  They will be saved as <strong>approved</strong> immediately, without the approval flow. Please check every row.
+                  {mayWait ? waitNote + ' Everything else is saved as approved.' : <>They will be saved as <strong>approved</strong> immediately, without the approval flow.</>} Please check every row.
                 </div>
                 <div className="table-responsive">
                   <table className="table table-sm table-bordered mb-3">
@@ -114,7 +117,7 @@ export default function BackdatedModal({
                   <input className="form-check-input" type="checkbox" id="backdatedConfirmCheck"
                     checked={isConfirmed} onChange={onConfirmChange} />
                   <label className="form-check-label fw-bold" htmlFor="backdatedConfirmCheck">
-                    I confirm these leaves were already taken and should be recorded as backdated, approved entries.
+                    I confirm these leaves were already taken and should be recorded as backdated{mayWait ? '' : ', approved'} entries.
                   </label>
                 </div>
               </>

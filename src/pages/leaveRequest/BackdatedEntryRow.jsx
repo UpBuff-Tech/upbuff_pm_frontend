@@ -1,12 +1,17 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { backdatedTypeOptions } from './leaveRequestHelpers';
 
 /**
  * One row of the backdated entries modal. The fields keep their own values
  * (they are read from the page when the entries are reviewed); `defaults`
  * pre-selects employee / type / day type when the row is added.
  */
-export default function BackdatedEntryRow({ rowKey, rowNumber, users, types, maxDate, lockEmployee, defaults = {}, onRemove }) {
+export default function BackdatedEntryRow({ rowKey, rowNumber, users, maxDate, lockEmployee, defaults = {}, onRemove }) {
   const toDateInput = useRef(null);
+  const [employee, setEmployee] = useState(defaults.employee);
+  // The types depend on the employee: Maternity Leave is only offered for female employees
+  const selected = lockEmployee ? users[0] : users.find((user) => user._id === employee);
+  const types = backdatedTypeOptions(selected?.gender);
 
   // Keep each row's To date on or after its From date (defaults to a single day)
   const fromDateChanged = (event) => {
@@ -23,7 +28,8 @@ export default function BackdatedEntryRow({ rowKey, rowNumber, users, types, max
       <td className="text-muted">{rowNumber}</td>
       <td>
         {/* Non-approvers only get themselves in the list, pre-selected and locked */}
-        <select className="form-select form-select-sm bd-employee" disabled={lockEmployee} defaultValue={defaults.employee}>
+        <select className="form-select form-select-sm bd-employee" disabled={lockEmployee} defaultValue={defaults.employee}
+          onChange={(event) => setEmployee(event.currentTarget.value)}>
           {!lockEmployee && (
             <option value="">Select employee...</option>
           )}

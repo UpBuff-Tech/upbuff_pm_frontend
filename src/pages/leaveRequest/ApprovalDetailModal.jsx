@@ -1,9 +1,12 @@
 import moment from 'moment';
 import { getLeaveTypeLabel } from '../../lib/shared/leaveRequests';
+import EmployeeLeaveSection, { lopIfApproved } from './EmployeeLeaveSection';
+import { fmtDays } from './useLeavePolicy';
+import RequestSummary from './RequestSummary';
 import { DetailHeader, DetailSection, Pill, StatTile } from '../../components/detailModal/DetailModal';
 
 // Leave type -> pill tone (same colours as the solid type badges: leave amber, WFH cyan, optional green).
-const LEAVE_TYPE_TONE = { leave: 'amber', wfh: 'cyan', optional: 'green' };
+const LEAVE_TYPE_TONE = { leave: 'amber', wfh: 'cyan', optional: 'green', casual: 'indigo', sick: 'red', earned: 'green', maternity: 'purple' };
 export const leaveTypeTone = (type) => LEAVE_TYPE_TONE[type] || LEAVE_TYPE_TONE.leave;
 
 /**
@@ -61,40 +64,59 @@ export function RequestDetailBody({ idPrefix, request }) {
 }
 
 /**
- * Approval Detail View Modal: a pending request with remarks and Approve / Reject.
+ * Approval Detail View Modal: a pending request, the employee's leave of that year, remarks and Approve / Reject.
+ * `leave` / `leaveFailed` / `onReloadLeave`: see EmployeeLeaveSection.
  * `busyAction` is 'approve' or 'reject' while that server call is running.
  */
-export default function ApprovalDetailModal({ request, remarks, busyAction, onRemarksChange, onApprove, onReject }) {
+export default function ApprovalDetailModal({ request, leave, leaveFailed, onReloadLeave, remarks, busyAction, onRemarksChange, onApprove, onReject }) {
+  // The saved number is from the day of the request; other leave may have been approved or cancelled since
+  const lopDays = !request ? 0 : leave ? lopIfApproved(request, leave) : request.lopDays || 0;
+
   return (
     <div className="modal fade dm-modal" id="approvalDetailModal" tabIndex="-1" aria-hidden="true">
       <div className="modal-dialog modal-lg modal-dialog-scrollable" role="document">
         <div className="modal-content">
           <RequestDetailHeader idPrefix="detail" request={request} eyebrow="Leave Request"
-            status={<Pill tone="amber" dot>Pending</Pill>} />
+            status={request && <span className="dm-meta"><i className="bx bx-time"></i>Requested {moment(request.createdAt).format('D MMM YYYY, h:mm A')}</span>} />
 
           <div className="modal-body p-0">
-            <div className="dm-body">
-              <RequestDetailBody idPrefix="detail" request={request} />
+            {request && (
+              <div className="ar-body">
+                <RequestSummary request={request} />
 
-              {/* Remarks Input */}
-              <DetailSection title="Remarks (Optional)" icon="bx-comment-detail">
-                <label className="visually-hidden" htmlFor="detailRemarks">Remarks (Optional)</label>
-                <textarea className="form-control" id="detailRemarks" rows="2" placeholder="Enter any remarks for this request..."
-                  value={remarks} onChange={(event) => onRemarksChange(event.currentTarget.value)}></textarea>
-              </DetailSection>
-              <input type="hidden" id="detailRequestId" value={request ? request._id : ''} />
-            </div>
+                {lopDays > 0 && (
+                  <div className="ar-note is-red">
+                    <i className="bx bx-error-circle" aria-hidden="true"></i>
+                    <span><strong>{fmtDays(lopDays)} of {fmtDays(request.totalDays)} {request.totalDays === 1 ? 'day' : 'days'} will be Loss of Pay</strong> if you approve this request. Not enough Flexi Leave left.</span>
+                  </div>
+                )}
+                {request.type === 'maternity' && (
+                  <div className="ar-note">
+                    <i className="bx bx-file" aria-hidden="true"></i>
+                    <span>Maternity Leave needs a doctor&apos;s certificate. Approve it only after you have received the certificate.</span>
+                  </div>
+                )}
+
+                <EmployeeLeaveSection request={request} leave={leave} failed={leaveFailed} onRetry={onReloadLeave} />
+
+                <div className="ar-remarks">
+                  <label htmlFor="detailRemarks">Remarks <span>(optional)</span></label>
+                  <textarea className="form-control" id="detailRemarks" rows="2" placeholder="Add a note for the employee"
+                    value={remarks} onChange={(event) => onRemarksChange(event.currentTarget.value)}></textarea>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="dm-footer">
+          <div className="dm-footer ar-footer">
             <button type="button" className="btn btn-secondary" data-dismiss="modal">Close</button>
-            <button type="button" className="btn btn-danger" id="detailRejectBtn" disabled={busyAction === 'reject'} onClick={onReject}>
+            <button type="button" className="btn btn-outline-danger" id="detailRejectBtn" disabled={!!busyAction} onClick={onReject}>
               {busyAction === 'reject' ? (
                 <><span className="spinner-border spinner-border-sm me-1"></span>Rejecting...</>
               ) : (
                 <><i className="bx bx-x me-1"></i>Reject</>
               )}
             </button>
-            <button type="button" className="btn btn-success" id="detailApproveBtn" disabled={busyAction === 'approve'} onClick={onApprove}>
+            <button type="button" className="btn btn-success" id="detailApproveBtn" disabled={!!busyAction} onClick={onApprove}>
               {busyAction === 'approve' ? (
                 <><span className="spinner-border spinner-border-sm me-1"></span>Approving...</>
               ) : (

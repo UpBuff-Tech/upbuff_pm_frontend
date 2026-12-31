@@ -95,6 +95,7 @@ export default function UserEditModal({ form, setForm, rolesList, printLoad, set
       .then(([profilePhoto, ...attachments]) => {
         let userData = {
           name: $.trim(form.editUserName),
+          gender: form.editGender,
           username: $.trim(form.editUserLoginName),
           contact: $.trim(form.editUserContact),
           personalEmail: $.trim(form.editPersonalEmail),
@@ -149,6 +150,14 @@ export default function UserEditModal({ form, setForm, rolesList, printLoad, set
                     <label className="form-label" htmlFor="editUserName">Name <span className="text-danger">*</span></label>
                     <input type="text" className="form-control form-control-sm" id="editUserName" name="editUserName"
                       required value={form.editUserName} onChange={onField} />
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label" htmlFor="editGender">Gender <span className="text-danger">*</span></label>
+                    <select className="form-control form-control-sm" id="editGender" name="editGender" required value={form.editGender} onChange={onField}>
+                      <option value="">Select Gender</option>
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                    </select>
                   </div>
                   <div className="mb-2">
                     <label className="form-label" htmlFor="editUserLoginName">Username</label>

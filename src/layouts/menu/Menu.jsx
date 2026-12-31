@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import moment from 'moment';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { hasNewPolicyStarted } from '../../lib/shared/leaveRequests';
 import { closeMobileSidebar, isSidebarCollapsed } from '../sidebarState';
 import menuStyles from './menu.css?inline';
 
@@ -9,8 +11,8 @@ function scrollToTop() {
   $('.wrapper').scrollTop(0);
 }
 
-/** The side menu sections. `show` is false for items the user may not see. */
-function buildSections(isClientUser, userCan) {
+/** The side menu sections. `show` is false for items the user may not see; `newUntil` = the last day of the "New" badge. */
+function buildSections(isClientUser, userCan, canApproveLeave) {
   if (isClientUser) {
     return [
       {
@@ -51,14 +53,6 @@ function buildSections(isClientUser, userCan) {
       ],
     },
     {
-      title: 'Reports',
-      items: [
-        { to: '/employeeTaskReport/list', icon: 'bx-line-chart', label: 'Employee Task Report', show: userCan('employeeTaskReport_view') },
-        { to: '/clientTaskReport/list', icon: 'bx-pie-chart-alt-2', label: 'Client Task Report', show: userCan('clientTaskReport_view') },
-        { to: '/financial', icon: 'bx-wallet', label: 'Financial', show: userCan('financial_view') },
-      ],
-    },
-    {
       title: 'People',
       items: [
         { to: '/user/list', icon: 'bx-user', label: 'Users', show: userCan('user_view') },
@@ -67,6 +61,23 @@ function buildSections(isClientUser, userCan) {
         { to: '/attendance/list', icon: 'bx-time-five', label: 'Attendance', show: userCan('attendance_view') },
         // Leave Request: available for all employees (non-client users)
         { to: '/leaveRequest/list', icon: 'bx-calendar-minus', label: 'Leave Requests' },
+        // Leave approvers only
+        { to: '/employeeSummary', icon: 'bx-group', label: 'Employee Summary', show: !!canApproveLeave },
+      ],
+    },
+    {
+      // Company policies: every employee can read them, from the day the policy starts
+      title: 'Policy',
+      items: [
+        { to: '/policy/leave', icon: 'bx-book-content', label: 'Leave Policy', newUntil: '2027-01-07', show: hasNewPolicyStarted() },
+      ],
+    },
+    {
+      title: 'Reports',
+      items: [
+        { to: '/employeeTaskReport/list', icon: 'bx-line-chart', label: 'Employee Task Report', show: userCan('employeeTaskReport_view') },
+        { to: '/clientTaskReport/list', icon: 'bx-pie-chart-alt-2', label: 'Client Task Report', show: userCan('clientTaskReport_view') },
+        { to: '/financial', icon: 'bx-wallet', label: 'Financial', show: userCan('financial_view') },
       ],
     },
     {
@@ -103,7 +114,7 @@ function findActiveHref(items, currentPath) {
 }
 
 export default function Menu() {
-  const { user, userCan } = useAuth();
+  const { user, userCan, canApproveLeave } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const currentPath = location.pathname + location.search;
@@ -112,7 +123,7 @@ export default function Menu() {
 
   const isClientUser = !!(user && user.profile && user.profile.role === 'client');
 
-  const sections = buildSections(isClientUser, userCan)
+  const sections = buildSections(isClientUser, userCan, canApproveLeave)
     .map((section) => ({ ...section, items: section.items.filter((menuItem) => menuItem.show !== false) }))
     .filter((section) => section.items.length > 0);
   const activeHref = findActiveHref(sections.flatMap((section) => section.items), currentPath);
@@ -223,6 +234,7 @@ export default function Menu() {
                         aria-current={activeHref === menuItem.to ? 'page' : undefined}>
                         <span className="fx-nav-icon"><i className={'bx ' + menuItem.icon}></i></span>
                         <span className="fx-nav-label">{menuItem.label}</span>
+                        {menuItem.newUntil && moment().isSameOrBefore(menuItem.newUntil, 'day') && <span className="fx-nav-new">New</span>}
                       </Link>
                     </li>
                   ))}

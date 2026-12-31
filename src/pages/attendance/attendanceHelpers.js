@@ -4,6 +4,7 @@
  * @author Claude
  */
 import moment from 'moment';
+import { getLeaveTypeLabel } from '../../lib/shared/leaveRequests';
 
 /**
  * Format minutes-since-midnight into a 12-hour clock string (e.g. 570 -> "09:30 AM").
@@ -469,8 +470,8 @@ export function describeAttendance(record) {
  */
 export function describeLeave(leave) {
   return {
-    badgeClass: leave.type === 'leave' ? 'bg-danger' : 'bg-info',
-    badgeText: leave.type === 'leave' ? 'Flexi Leave' : leave.type === 'optional' ? 'Optional Holiday' : 'Work From Home',
+    badgeClass: leave.type === 'wfh' || leave.type === 'optional' ? 'bg-info' : 'bg-danger',
+    badgeText: leave.type === 'optional' ? 'Optional Holiday' : getLeaveTypeLabel(leave.type),
     employee: leave.userName || 'Unknown',
     fromDate: moment(leave.fromDate).format('MMM DD, YYYY'),
     toDate: moment(leave.toDate).format('MMM DD, YYYY'),

@@ -5,10 +5,10 @@ import DayTypeBadge from './DayTypeBadge';
 import RequestStatusBadge from './RequestStatusBadge';
 import { TableSkeleton } from '../../components/skeleton/Skeleton';
 
-const { formatDate, truncate, isPending, isApproved } = requestListHelpers;
+const { formatDate, truncate } = requestListHelpers;
 
-// Content of the "My Requests" tab: the logged-in user's own leave / WFH requests.
-export default function MyRequestsTab({ isLoading, requests, onNewRequest, onView, onEdit, onCancel, onCancelApproved }) {
+// Content of the "My Requests" tab: the logged-in user's own leave / WFH requests (edited and cancelled in the popup).
+export default function MyRequestsTab({ isLoading, requests, onNewRequest, onView }) {
   if (isLoading) {
     return (
       <TableSkeleton rows={5} columns={6} label="Loading requests…" />
@@ -39,7 +39,7 @@ export default function MyRequestsTab({ isLoading, requests, onNewRequest, onVie
             <th>Days</th>
             <th>Reason</th>
             <th>Status</th>
-            <th>Actions</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -57,32 +57,12 @@ export default function MyRequestsTab({ isLoading, requests, onNewRequest, onVie
               <td>
                 <span title={request.reason}>{truncate(request.reason, 30)}</span>
               </td>
-              <td><RequestStatusBadge status={request.status} isBackdated={request.isBackdated} /></td>
+              <td><RequestStatusBadge status={request.status} isBackdated={request.isBackdated} noApprovalNeeded={request.noApprovalNeeded} /></td>
               <td>
-                <div className="leave-action-btns">
-                  <button className="btn btn-sm btn-outline-primary viewRequestBtn" data-id={request._id}
-                    onClick={(event) => onView(event, request._id)}>
-                    <i className="bx bx-show"></i>
-                  </button>
-                  {isPending(request.status) && (
-                    <>
-                      <button className="btn btn-sm btn-outline-warning editRequestBtn" data-id={request._id} title="Edit Request"
-                        onClick={(event) => onEdit(event, request._id)}>
-                        <i className="bx bx-edit"></i>
-                      </button>
-                      <button className="btn btn-sm btn-outline-danger cancelRequestBtn" data-id={request._id}
-                        onClick={(event) => onCancel(event, request._id)}>
-                        <i className="bx bx-x"></i>
-                      </button>
-                    </>
-                  )}
-                  {isApproved(request.status) && (
-                    <button className="btn btn-sm btn-outline-danger cancelMyApprovedBtn" data-id={request._id} title="Cancel Approved Request"
-                      onClick={(event) => onCancelApproved(event, request._id)}>
-                      <i className="bx bx-x"></i>
-                    </button>
-                  )}
-                </div>
+                <button type="button" className="btn btn-sm btn-outline-primary text-nowrap viewRequestBtn" data-id={request._id}
+                  aria-label={`View the request of ${formatDate(request.fromDate)}`} onClick={(event) => onView(event, request._id)}>
+                  View
+                </button>
               </td>
             </tr>
           ))}

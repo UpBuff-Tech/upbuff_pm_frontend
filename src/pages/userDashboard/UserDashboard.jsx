@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import moment from 'moment';
+import { isNewPolicyYear } from '../../lib/shared/leaveRequests';
 import { Calendar } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import api, { onDataChanged } from '../../api/client';
@@ -38,7 +39,14 @@ function greeting() {
   return 'Good evening';
 }
 
-const LEAVE_TYPE_LABELS = { leave: 'Flexi leave', wfh: 'Work from home', optional: 'Optional leave' };
+const LEAVE_TYPE_LABELS = { leave: 'Flexi leave', wfh: 'Work from home', optional: 'Optional leave', casual: 'Casual leave', sick: 'Sick leave', earned: 'Earned leave', maternity: 'Maternity leave' };
+
+// Paid leave of the policy from 2027 on the "Time off" card
+const LEAVE_ROWS = [
+  { key: 'casual', tone: 'cyan', icon: 'bx-coffee', title: 'Casual leave', detail: 'Short breaks · lapses on 31 December' },
+  { key: 'sick', tone: 'violet', icon: 'bx-plus-medical', title: 'Sick leave', detail: 'When unwell · lapses on 31 December' },
+  { key: 'earned', tone: 'cyan', icon: 'bx-briefcase-alt', title: 'Earned leave', detail: 'Credited every month · needs approval' }
+];
 
 // The hidden sections from the last visit, kept in the browser (cleared on logout) so the page
 // shows the user's own layout at once instead of waiting for user.getDashboardPrefs.
@@ -153,7 +161,13 @@ export default function UserDashboard() {
   const taskPercent = Math.min(100, Math.round((taskSeconds / DAY_TARGET_SECONDS) * 100));
 
   const balance = summary ? summary.balance : null;
-  const flexiPercent = balance && balance.flexiTotal ? Math.round((balance.flexiRemaining / balance.flexiTotal) * 100) : 0;
+  const types = balance ? balance.types : null; // casual, sick and earned leave (from 2027), else the flexi bank
+  const sumOfTypes = (key) => types.casual[key] + types.sick[key] + types.earned[key];
+  const leave = !balance ? { total: 0, left: 0, used: 0, pending: 0 } : types
+    ? { total: sumOfTypes('total'), left: sumOfTypes('available'), used: sumOfTypes('used'), pending: sumOfTypes('pending') }
+    : { total: balance.flexiTotal, left: balance.flexiRemaining, used: balance.flexiUsed, pending: balance.flexiPending };
+  const leavePercent = leave.total ? Math.round((leave.left / leave.total) * 100) : 0;
+  const newPolicy = isNewPolicyYear(year);
   const upcoming = summary ? summary.upcomingHolidays : [];
   const nextHoliday = upcoming && upcoming[0];
   const daysToNext = nextHoliday ? moment(nextHoliday.date).startOf('day').diff(moment().startOf('day'), 'days') : null;
@@ -161,7 +175,7 @@ export default function UserDashboard() {
 
   /* ---- Show / hide sections ---- */
   // Until the choices are known every section is shown with its loading skeleton (never a blank page)
-  const show = (key) => hiddenSections === null || !hiddenSections.includes(key);
+  const show = (key) => (hiddenSections === null || !hiddenSections.includes(key)) && !(key === 'optionalHolidays' && isNewPolicyYear(year));
   // Two columns: the main one (my work, calendar) and a narrower side one (time off, holidays,
   // leave). A column with nothing to show is left out and the other one takes the full width.
   const showMain = show('myWork') || show('calendar') || show('myWeek') || show('teamToday');
@@ -366,15 +380,16 @@ export default function UserDashboard() {
             <div className="card h-100 ud-tile tone-cyan">
               <div className="ud-tile-head">
                 <span className="ud-tile-icon"><i className="bx bx-sun"></i></span>
-                <span className="ud-tile-label">Flexi days left</span>
+                <span className="ud-tile-label">{newPolicy ? 'Leave days left' : 'Flexi days left'}</span>
               </div>
               {loading ? <span className="fx-skeleton ud-sk-value"></span> : (
                 <div className="ud-ring-row">
-                  <span className="ud-ring" style={{ '--pct': flexiPercent }}><span>{fmtDays(balance.flexiRemaining)}</span></span>
+                  <span className="ud-ring" style={{ '--pct': leavePercent }}><span>{fmtDays(leave.left)}</span></span>
                   <div>
-                    <div className="ud-tile-value ud-tile-value-sm">{fmtDays(balance.flexiRemaining)} of {balance.flexiTotal}</div>
+                    <div className="ud-tile-value ud-tile-value-sm">{fmtDays(leave.left)} of {fmtDays(leave.total)}</div>
                     <div className="ud-tile-note">
-                      {fmtDays(balance.flexiUsed)} used{balance.flexiPending ? ' · ' + fmtDays(balance.flexiPending) + ' pending' : ''}
+                      {types ? `CL ${fmtDays(types.casual.available)} · SL ${fmtDays(types.sick.available)} · EL ${fmtDays(types.earned.available)}`
+                        : `${fmtDays(leave.used)} used${leave.pending ? ' · ' + fmtDays(leave.pending) + ' pending' : ''}`}
                     </div>
                   </div>
                 </div>
@@ -399,8 +414,8 @@ export default function UserDashboard() {
                 </>
               ) : (
                 <>
-                  <div className="ud-tile-value ud-tile-value-sm">No more this year</div>
-                  <div className="ud-tile-note">Plan with your flexi days</div>
+                  <div className="ud-tile-value ud-tile-value-sm">{balance.defined ? 'No more this year' : 'Coming soon'}</div>
+                  <div className="ud-tile-note">{balance.defined ? `Plan with your ${newPolicy ? 'leave' : 'flexi'} days` : `The ${year} holiday dates will be updated shortly`}</div>
                 </>
               )}
             </div>
@@ -427,8 +442,8 @@ export default function UserDashboard() {
                   </div>
                   <div className="ud-legend">
                     <span className="ud-chip ud-c-fixed"><i></i>Holiday</span>
-                    <span className="ud-chip ud-c-optional-chosen"><i></i>My optional</span>
-                    <span className="ud-chip ud-c-optional"><i></i>Optional (not chosen)</span>
+                    {!newPolicy && <span className="ud-chip ud-c-optional-chosen"><i></i>My optional</span>}
+                    {!newPolicy && <span className="ud-chip ud-c-optional"><i></i>Optional (not chosen)</span>}
                     <span className="ud-chip ud-c-leave"><i></i>Leave</span>
                     <span className="ud-chip ud-c-wfh"><i></i>WFH</span>
                     <span className="ud-chip ud-c-pending"><i></i>Pending</span>
@@ -463,16 +478,26 @@ export default function UserDashboard() {
                     <span className="ud-card-icon tone-cyan"><i className="bx bx-sun"></i></span>
                     <div>
                       <h5>Time off {year}</h5>
-                      <p>{balance ? balance.totalPaidDaysOff : 22} paid days off: fixed + optional + flexi</p>
+                      <p>{newPolicy ? 'Company holidays and paid leave' : `${balance ? balance.totalPaidDaysOff : 22} paid days off: fixed + optional + flexi`}</p>
                     </div>
                   </div>
                   {loading ? (
                     <div className="ud-card-body">{[0, 1, 2].map((i) => <span key={i} className="fx-skeleton ud-sk-row"></span>)}</div>
                   ) : (
                     <div className="ud-card-body ud-balance">
-                      <BalanceRow tone="rose" icon="bx-buildings" title="Fixed holidays" detail="Office closed · no action needed"
+                      {newPolicy && !balance.defined ? <div className="ud-empty">The {year} holiday dates will be updated shortly.</div> : (
+                      <BalanceRow tone="rose" icon="bx-buildings" title={newPolicy ? 'Company holidays' : 'Fixed holidays'} detail="Office closed · no action needed"
                         segments={[{ value: balance.fixedPassed, label: 'passed' }]} total={balance.fixedTotal}
                         right={`${balance.fixedTotal - balance.fixedPassed} to go`} />
+                      )}
+                      {types ? LEAVE_ROWS.map((row) => (
+                        <BalanceRow key={row.key} tone={row.tone} icon={row.icon} title={row.title} detail={row.detail}
+                          segments={[{ value: types[row.key].used, label: 'used' }, { value: types[row.key].pending, label: 'pending', soft: true }]}
+                          total={types[row.key].total}
+                          right={`${fmtDays(types[row.key].available)} left`}>
+                          {row.key === 'earned' && <EarnedCredit types={types} />}
+                        </BalanceRow>
+                      )) : (<>
                       <BalanceRow tone="violet" icon="bx-star" title="Optional holidays" detail={`Pick any ${balance.optionalAllowed} from the list`}
                         segments={[{ value: balance.optionalPassed, label: 'taken' }, { value: balance.optionalSelected - balance.optionalPassed, label: 'planned', soft: true }]}
                         total={balance.optionalAllowed}
@@ -481,6 +506,7 @@ export default function UserDashboard() {
                         segments={[{ value: balance.flexiUsed, label: 'used' }, { value: balance.flexiPending, label: 'pending', soft: true }]}
                         total={balance.flexiTotal}
                         right={`${fmtDays(balance.flexiRemaining)} left`} />
+                      </>)}
 
                       <div className="ud-month">
                         <div className="ud-month-title">This month</div>
@@ -558,12 +584,12 @@ export default function UserDashboard() {
                     <span className="ud-card-icon tone-rose"><i className="bx bx-calendar-star"></i></span>
                     <div>
                       <h5>Upcoming holidays</h5>
-                      <p>Fixed holidays and your optional picks</p>
+                      <p>{newPolicy ? 'Office closed' : 'Fixed holidays and your optional picks'}</p>
                     </div>
                   </div>
                   <div className="ud-card-body pt-0">
                     {loading ? [0, 1, 2].map((i) => <span key={i} className="fx-skeleton ud-sk-row"></span>) : upcoming.length === 0 ? (
-                      <div className="ud-empty">No more holidays this year.</div>
+                      <div className="ud-empty">{balance.defined ? 'No more holidays this year.' : `The ${year} holiday dates will be updated shortly.`}</div>
                     ) : (
                       <ul className="ud-list">
                         {upcoming.slice(0, 6).map((h) => {
@@ -630,7 +656,25 @@ export default function UserDashboard() {
 }
 
 /** One row of the time-off card: title, a segmented bar out of `total`, and a note on the right. */
-function BalanceRow({ tone, icon, title, detail, segments, total, right }) {
+/** How the Earned Leave balance is made up: the server credits it on the 1st of each month (LeaveRules.earnedCredited). */
+function EarnedCredit({ types }) {
+  const { credited, carried, yearTotal } = types.earned;
+  const next = moment().add(1, 'month').startOf('month');
+  const nextDays = [5, 11].includes(next.month()) ? 2 : 1; // 2 in June and December
+  const facts = [
+    { label: 'Credited so far', value: `${fmtDays(credited)} of ${fmtDays(yearTotal - carried)}` },
+    { label: 'Next credit', value: next.year() === moment().year() ? `+${nextDays} on ${next.format('D MMM')}` : 'All credited' },
+    { label: 'Carried from last year', value: fmtDays(carried) },
+    { label: 'At year end', value: `${fmtDays(types.carryForward)} carry · ${fmtDays(types.encash)} encash`, title: 'If you take no more Earned Leave this year: up to 6 days carry forward, the rest are encashed' }
+  ];
+  return (
+    <dl className="ud-credit">
+      {facts.map((fact) => <div key={fact.label} title={fact.title}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+    </dl>
+  );
+}
+
+function BalanceRow({ tone, icon, title, detail, segments, total, right, children }) {
   return (
     <div className={'ud-balance-row tone-' + tone}>
       <span className="ud-balance-icon"><i className={'bx ' + icon}></i></span>
@@ -648,6 +692,7 @@ function BalanceRow({ tone, icon, title, detail, segments, total, right }) {
           {segments.map((s) => <span key={s.label}><i className={s.soft ? 'is-soft' : ''}></i>{fmtDays(s.value)} {s.label}</span>)}
           <span className="ms-auto">of {total}</span>
         </div>
+        {children}
       </div>
     </div>
   );

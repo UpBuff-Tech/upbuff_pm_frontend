@@ -1,0 +1,45 @@
+/* Content that should stay in the app (ProtectedContent.jsx) */
+.pc {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The watermark is only inside the cards, between their background and their text (isolate + z-index -1) */
+.pc :is(.card, .pol-cover, .pol-card) { position: relative; isolation: isolate; }
+
+.pc :is(.card, .pol-cover, .pol-card)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: var(--pc-watermark);
+  pointer-events: none;
+}
+
+.pc-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  border: 0;
+  background-color: var(--fx-page-bg);
+  color: var(--fx-text-muted);
+  text-align: center;
+}
+
+.pc-cover i { color: var(--fx-text-subtle); font-size: 2.5rem; }
+.pc-cover strong { color: var(--fx-text); font-size: 1.125rem; }
+
+.pc-print { display: none; }
+
+@media print {
+  .pc, .pc-cover { display: none !important; }
+  .pc-print { display: block; }
+}

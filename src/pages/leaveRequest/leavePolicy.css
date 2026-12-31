@@ -21,6 +21,7 @@
 .lp-violet { --lp: #7c3aed; }
 .lp-green { --lp: #16a34a; }
 .lp-amber { --lp: #d97706; }
+.lp-rose { --lp: #e11d48; }
 
 .lp-tile-top { display: flex; align-items: center; gap: 10px; }
 
@@ -235,3 +236,22 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* ---- Leave policy from 2027 ---- */
+.lp-soon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 40px 24px; color: var(--fx-text-muted); font-size: 0.8125rem; text-align: center; }
+.lp-soon i { color: var(--fx-primary); font-size: 2.25rem; }
+.lp-soon strong { color: var(--fx-text); font-size: 1rem; }
+.lp-list .lp-name small { white-space: normal; }
+.lp-policy-days { flex: none; margin-left: auto; padding: 3px 12px; border-radius: 999px; background: var(--fx-primary-soft); color: var(--fx-primary); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+
+.lp-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.lp-type { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--fx-border); border-radius: 10px; color: var(--fx-text-body); font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.lp-type input { position: absolute; opacity: 0; }
+.lp-type i { color: var(--fx-text-muted); font-size: 1.1rem; }
+.lp-type:hover { border-color: var(--fx-primary); }
+.lp-type:focus-within { box-shadow: 0 0 0 3px var(--fx-primary-soft); }
+.lp-type.is-on { border-color: var(--fx-primary); background: var(--fx-primary-soft); color: var(--fx-primary); }
+.lp-type.is-on i { color: var(--fx-primary); }
+
+/* Backdated entries: distinct colour from every other status so they stand out */
+.badge-backdated { background-color: #7c3aed; color: #fff; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2); }

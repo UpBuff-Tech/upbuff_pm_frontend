@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { loginUser } from './utility';
@@ -44,6 +44,7 @@ function AttachmentFile({ file, index, onRemove }) {
 export default function Login() {
   const { login, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [signingIn, setSigningIn] = useState(false);
   const [remark, setRemark] = useState('');
@@ -61,7 +62,7 @@ export default function Login() {
 
   const submitLogin = (event) => {
     event.preventDefault();
-    loginUser(event.target, { login, logout, navigate, setSigningIn });
+    loginUser(event.target, { login, logout, navigate, location, setSigningIn });
   };
 
   // The field is deliberately not inside .form-password-toggle: the theme script (main.js) binds its

@@ -1,0 +1,60 @@
+/* "New leave policy" popup (LeavePolicyNotice.jsx) */
+.lpn-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.55);
+  overflow-y: auto;
+}
+
+.lpn {
+  width: 100%;
+  max-width: 480px;
+  margin: auto;
+  padding: 28px;
+  background: var(--fx-surface);
+  border-radius: 16px;
+  box-shadow: var(--fx-shadow-lg);
+  text-align: center;
+}
+
+.lpn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: var(--fx-primary-soft);
+  color: var(--fx-primary);
+  font-size: 1.75rem;
+}
+
+.lpn-icon i { font-size: inherit; }
+.lpn h4 { margin: 0 0 6px; color: var(--fx-text); font-size: 1.25rem; font-weight: 700; }
+.lpn p { margin: 0 0 18px; color: var(--fx-text-body); }
+
+.lpn-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 22px; }
+
+.lpn-days > div {
+  padding: 10px 4px;
+  background: var(--fx-surface-alt);
+  border: 1px solid var(--fx-border);
+  border-radius: var(--fx-radius);
+  color: var(--fx-text-muted);
+  font-size: 0.75rem;
+}
+
+.lpn-days b { color: var(--fx-primary); font-size: 1.25rem; }
+.lpn-days span { display: block; color: var(--fx-text); font-weight: 600; }
+
+.lpn-actions { display: flex; justify-content: center; gap: 10px; }
+
+@media (max-width: 479.98px) {
+  .lpn { padding: 22px 16px; }
+  .lpn-days { grid-template-columns: 1fr 1fr; }
+  .lpn-actions { flex-direction: column-reverse; }
+}

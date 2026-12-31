@@ -62,6 +62,7 @@ export default function UserDetailModal({ detail, printLoad, onClosen }) {
                     <DetailSection title="Personal Information" icon="bx-user">
                       <DetailGrid cols={1}>
                         <DetailField label="Name" id="detailName">{displayName}</DetailField>
+                        <DetailField label="Gender" id="detailGender" empty="Not set">{user.profile?.gender}</DetailField>
                         <DetailField label="Contact" icon="bx-phone" id="detailContact">{user.contactNo || user.profile?.contact}</DetailField>
                         <DetailField label="Personal Email" icon="bx-envelope" id="detailPersonalEmail">{user.emails?.[0]?.address || user.emailAddress}</DetailField>
                         <DetailField label="Company Email" icon="bx-buildings" id="detailCompanyEmail">{user.companyEmail}</DetailField>

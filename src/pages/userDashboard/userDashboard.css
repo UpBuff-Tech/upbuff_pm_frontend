@@ -463,6 +463,32 @@
   background: color-mix(in srgb, var(--tone) 45%, #fff);
 }
 
+/* What the Earned Leave balance is made of */
+.ud-credit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--fx-border);
+  border-radius: 10px;
+  background: var(--fx-surface-alt);
+}
+
+.ud-credit dt {
+  color: var(--fx-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.ud-credit dd {
+  margin: 0;
+  color: var(--fx-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .ud-month {
   margin-top: 4px;
   padding: 12px 14px;

@@ -1,0 +1,137 @@
+/* Leave Policy page (LeavePolicy.jsx) */
+.pol {
+  /* This page's own colours (the policy document's green); change them here.
+     The soft ones are see-through, so that the watermark behind them isn't cut off. */
+  --fx-primary: #147a40;
+  --fx-primary-hover: #0f5f32;
+  --fx-primary-soft: rgba(20, 122, 64, 0.07);
+  --fx-surface-alt: rgba(20, 122, 64, 0.035);
+  --fx-border: #d9e7de;
+  --pol-accent: #27ae61;
+  --pol-notice: #6d28d9;
+  --pol-notice-soft: rgba(109, 40, 217, 0.06);
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--fx-text-body);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.pol strong { color: var(--fx-text); font-weight: 600; }
+.pol p { margin: 0 0 12px; }
+
+.pol-cover,
+.pol-card {
+  background: var(--fx-surface);
+  border: 1px solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  box-shadow: var(--fx-shadow-xs);
+}
+
+/* Cover */
+.pol-cover { overflow: hidden; }
+
+.pol-cover-text {
+  padding: 28px 32px 24px;
+  border-top: 4px solid var(--pol-accent);
+}
+
+.pol-cover-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  color: var(--fx-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pol-cover h1 { margin: 10px 0 2px; color: var(--fx-text); font-size: 2.25rem; font-weight: 700; line-height: 1.2; }
+.pol .pol-tagline { margin-bottom: 8px; color: var(--fx-primary); font-size: 1.125rem; font-weight: 500; }
+.pol .pol-summary { margin-bottom: 16px; }
+
+.pol-meta { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--fx-text-muted); font-size: 0.8125rem; }
+
+.pol-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  padding: 20px 32px 24px;
+  background: var(--fx-primary-soft);
+}
+
+.pol-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+}
+
+.pol-tile:hover, .pol-tile:focus-visible { border-color: var(--fx-primary); }
+.pol-amount { color: var(--fx-text-muted); font-size: 0.875rem; }
+.pol-amount b { color: var(--fx-primary); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.pol-tile-name { color: var(--fx-text); font-size: 0.875rem; font-weight: 600; }
+
+/* Sections */
+.pol-card { padding: 28px 32px; }
+.pol-card > :last-child { margin-bottom: 0; }
+
+/* Links inside the policy stop below the fixed top bar */
+.pol [id] { scroll-margin-top: calc(var(--fx-topbar-h) + 16px); }
+
+.pol-head { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 2px solid var(--pol-accent); }
+.pol-head h2 { margin: 0 0 4px; color: var(--fx-text); font-size: 1.5rem; font-weight: 700; line-height: 1.3; }
+.pol-number { margin-right: 10px; color: var(--pol-accent); }
+.pol .pol-head p { margin: 0; color: var(--fx-text-muted); font-size: 1rem; }
+
+.pol-card h3 { margin: 28px 0 8px; color: var(--fx-primary); font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
+.pol-head + h3 { margin-top: 0; }
+
+.pol ul { margin: 0 0 16px; padding-left: 22px; }
+.pol li { margin-bottom: 6px; }
+.pol li::marker { color: var(--fx-primary); }
+
+/* Tables */
+.pol-table-wrap { margin-bottom: 16px; overflow-x: auto; border: 1px solid var(--fx-border); border-radius: var(--fx-radius); }
+.pol-table { width: 100%; margin: 0; border-collapse: collapse; font-size: 0.875rem; }
+.pol-table th, .pol-table td { padding: 10px 14px; text-align: left; vertical-align: middle; }
+.pol-table thead th { background: var(--fx-primary); color: #fff; font-weight: 600; }
+.pol-table tbody th { color: var(--fx-text); font-weight: 600; }
+.pol-table tbody tr + tr > * { border-top: 1px solid var(--fx-border); }
+.pol-table tbody tr:nth-child(even) { background: var(--fx-surface-alt); }
+.pol-table.centered th:not(:first-child), .pol-table.centered td { text-align: center; font-variant-numeric: tabular-nums; }
+.pol-table tbody tr.pol-total { background: var(--fx-primary-soft); }
+
+/* Callouts */
+.pol-callout {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--fx-primary-soft);
+  border-left: 4px solid var(--pol-accent);
+  border-radius: var(--fx-radius-sm);
+  font-size: 0.875rem;
+}
+
+.pol-callout strong { margin-right: 4px; }
+.pol-callout.warning { background: var(--pol-notice-soft); border-left-color: var(--pol-notice); }
+
+/* "First … / The rest …" boxes */
+.pol-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.pol-steps > div { padding: 14px 16px; background: var(--fx-primary-soft); border-top: 3px solid var(--pol-accent); border-radius: var(--fx-radius-sm); }
+.pol-steps h4 { margin: 0 0 4px; color: var(--fx-primary); font-size: 1rem; font-weight: 600; }
+.pol .pol-steps p { margin: 0; }
+
+@media (max-width: 767.98px) {
+  .pol-cover-text, .pol-card { padding: 20px 16px; }
+  .pol-tiles { grid-template-columns: 1fr 1fr; padding: 16px; }
+  .pol-steps { grid-template-columns: 1fr; }
+  .pol-cover h1 { font-size: 1.75rem; }
+  .pol-table th, .pol-table td { padding: 9px 10px; }
+}

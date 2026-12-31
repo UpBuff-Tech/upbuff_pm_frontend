@@ -15,6 +15,7 @@ import Footer from './footer/Footer';
 import AttendanceFab from '../components/attendanceFab/AttendanceFab';
 import AttendanceRevokeModal from '../components/attendanceRevokeModal/AttendanceRevokeModal';
 import NotificationPopup from '../components/notifications/NotificationPopup';
+import LeavePolicyNotice from '../components/leavePolicyNotice/LeavePolicyNotice';
 import PageLoader from '../components/loader/PageLoader';
 import { PageSkeleton } from '../components/skeleton/Skeleton';
 import PageErrorBoundary from '../components/PageErrorBoundary';
@@ -119,6 +120,7 @@ export default function MainLayout({ children }) {
           <AttendanceFab />
           <AttendanceRevokeModal />
           <NotificationPopup />
+          <LeavePolicyNotice />
         </>
       ) : (
         <div className="layout-wrapper layout-content-navbar wrapper">

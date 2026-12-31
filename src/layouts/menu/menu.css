@@ -264,6 +264,18 @@
   text-overflow: ellipsis;
 }
 
+/* "New" next to a recently added item */
+.fx-nav-new {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 .fx-nav-link:hover,
 .fx-nav-link:focus-visible {
   background: rgba(148, 163, 184, 0.08);
@@ -380,7 +392,8 @@
 
   html.fx-sidebar-collapsed .fx-sidebar-wordmark,
   html.fx-sidebar-collapsed .fx-sidebar-search,
-  html.fx-sidebar-collapsed .fx-nav-label {
+  html.fx-sidebar-collapsed .fx-nav-label,
+  html.fx-sidebar-collapsed .fx-nav-new {
     display: none;
   }
 

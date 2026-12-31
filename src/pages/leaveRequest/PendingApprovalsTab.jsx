@@ -5,8 +5,8 @@ import { TableSkeleton } from '../../components/skeleton/Skeleton';
 
 const { formatDate, formatDateTime, truncate } = requestListHelpers;
 
-// Content of the "Pending Approvals" tab (approvers): requests waiting for a decision.
-export default function PendingApprovalsTab({ isLoading, requests, onView, onApprove, onReject }) {
+// Content of the "Pending Approvals" tab (approvers): requests waiting for a decision (made in the popup).
+export default function PendingApprovalsTab({ isLoading, requests, onView }) {
   if (isLoading) {
     return (
       <TableSkeleton rows={5} columns={6} label="Loading pending approvals…" />
@@ -35,7 +35,7 @@ export default function PendingApprovalsTab({ isLoading, requests, onView, onApp
             <th>Days</th>
             <th>Reason</th>
             <th>Requested On</th>
-            <th>Actions</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -56,20 +56,10 @@ export default function PendingApprovalsTab({ isLoading, requests, onView, onApp
               </td>
               <td>{formatDateTime(log.createdAt)}</td>
               <td>
-                <div className="leave-action-btns">
-                  <button className="btn btn-sm btn-outline-primary viewApprovalBtn" data-id={log._id} title="View Details"
-                    onClick={(event) => onView(event, log._id)}>
-                    <i className="bx bx-show"></i>
-                  </button>
-                  <button className="btn btn-sm btn-success approveBtn" data-id={log._id} title="Approve"
-                    onClick={(event) => onApprove(event, log._id)}>
-                    <i className="bx bx-check"></i>
-                  </button>
-                  <button className="btn btn-sm btn-danger rejectBtn" data-id={log._id} title="Reject"
-                    onClick={(event) => onReject(event, log._id)}>
-                    <i className="bx bx-x"></i>
-                  </button>
-                </div>
+                <button type="button" className="btn btn-sm btn-primary text-nowrap reviewBtn" data-id={log._id}
+                  aria-label={`Review the request of ${log.userName}`} onClick={(event) => onView(event, log._id)}>
+                  Review
+                </button>
               </td>
             </tr>
           ))}

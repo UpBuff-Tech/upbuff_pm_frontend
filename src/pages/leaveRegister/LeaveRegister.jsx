@@ -72,12 +72,14 @@ function presence(person, when) {
   return null;
 }
 
+const LEAVE_NAMES = { optional: 'Optional leave', casual: 'Casual leave', sick: 'Sick leave', earned: 'Earned leave', maternity: 'Maternity leave' };
+
 /** What the person asked for on the day, e.g. "Leave" or "Leaving at 4:00 PM"; null for a normal day. */
 function planText(person) {
   const planned = person.plannedStatus || person.status;
   if (planned === 'leave') {
     if (person.leaveType === 'optionalHoliday') return 'Optional holiday';
-    return person.leaveType === 'optional' ? 'Optional leave' : 'Leave';
+    return LEAVE_NAMES[person.leaveType] || 'Leave';
   }
   if (planned === 'half') return 'Half day leave';
   if (planned === 'wfh') return person.dayType === 'half' ? 'WFH half day' : 'WFH';
@@ -336,7 +338,7 @@ export default function LeaveRegister() {
                     <span>
                       {dateRange(item.fromDate, item.toDate)}
                       {item.dayType === 'half' ? ' · half day' : ''}
-                      {item.leaveType === 'optional' ? ' · optional' : ''}
+                      {LEAVE_NAMES[item.leaveType] ? ' · ' + LEAVE_NAMES[item.leaveType].toLowerCase() : ''}
                     </span>
                     {item.notApproved && <span className="lr-pill is-unapproved">Leave {NOT_APPROVED}</span>}
                   </div>

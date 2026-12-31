@@ -4,21 +4,29 @@
  * @author Claude
  */
 import moment from 'moment';
-import { LeaveTypeLabels } from '../../lib/shared/leaveRequests';
+import { LeaveTypeLabels, isNewPolicyYear, requestTypesOf } from '../../lib/shared/leaveRequests';
 import { todayDateStr } from './utils';
 
 // Badge colour per request type, shared by every list that renders a type badge.
 const LEAVE_TYPE_BADGE_CLASS = {
   leave: 'bg-label-warning',
   wfh: 'bg-label-info',
-  optional: 'bg-label-success'
+  optional: 'bg-label-success',
+  casual: 'bg-label-primary',
+  sick: 'bg-label-danger',
+  earned: 'bg-label-success',
+  maternity: 'bg-label-secondary'
 };
 
 // Solid badge variant used by the view/detail modals.
 const LEAVE_TYPE_SOLID_BADGE_CLASS = {
   leave: 'bg-warning',
   wfh: 'bg-info',
-  optional: 'bg-success'
+  optional: 'bg-success',
+  casual: 'bg-primary',
+  sick: 'bg-danger',
+  earned: 'bg-success',
+  maternity: 'bg-secondary'
 };
 
 export function leaveTypeBadgeClass(type) {
@@ -67,10 +75,20 @@ export function resolveActiveTab(tab, canApprove) {
   return tab;
 }
 
-// Types that can still be requested / recorded. Optional holidays are picked in the Holiday Calendar instead.
-export const LEAVE_TYPE_OPTIONS = Object.keys(LeaveTypeLabels)
-  .filter(value => value !== 'optional')
-  .map(value => ({ value, label: LeaveTypeLabels[value] }));
+// Types of the backdated entries: this year's, and last year's flexi leave once the policy has changed.
+export function backdatedTypeOptions(gender) {
+  const thisYear = moment().year();
+  const types = [...new Set([...requestTypesOf(thisYear, gender), ...requestTypesOf(thisYear - 1, gender)])];
+  return types.map(value => ({
+    value,
+    label: value === 'leave' && isNewPolicyYear(thisYear) ? 'Flexi Leave (2026)' : LeaveTypeLabels[value]
+  }));
+}
+
+// Days of an entry: working days, or every day for maternity leave
+const countEntryDays = (type, from, to) => (type === 'maternity'
+  ? moment(to, 'YYYY-MM-DD').diff(moment(from, 'YYYY-MM-DD'), 'days') + 1
+  : countWorkingDays(from, to));
 
 /**
  * Read and validate the backdated entry rows from the modal.
@@ -98,13 +116,13 @@ export function readBackdatedRows(activeUsers) {
       || (!reason && 'enter a reason')
       || (fromDate > toDate && 'from date is after to date')
       || (toDate > today && 'future dates are not allowed')
-      || (countWorkingDays(fromDate, toDate) === 0 && 'selected dates only include weekends');
+      || (countEntryDays(type, fromDate, toDate) === 0 && 'selected dates only include weekends');
     if (rowError) {
       errors.push(`Row ${rowNumber}: ${rowError}`);
       return;
     }
 
-    const workingDays = countWorkingDays(fromDate, toDate);
+    const workingDays = countEntryDays(type, fromDate, toDate);
     const user = activeUsers.find(u => u._id === userId);
     entries.push({
       rowNumber,

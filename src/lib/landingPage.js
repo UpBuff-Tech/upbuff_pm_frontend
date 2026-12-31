@@ -50,3 +50,9 @@ export function goToLandingPage(roleId, navigate) {
     done();
   });
 }
+
+/** The page that sent the user to /login (see SecureRoute), or null. Clients always start at their dashboard. */
+export function pageAfterLogin(location, user) {
+  if (user && user.profile && user.profile.role === 'client') return null;
+  return (location.state && location.state.from) || null;
+}

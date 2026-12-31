@@ -202,6 +202,17 @@ export default function UserCreate() {
                 </div>
 
                 <div className="row gy-3">
+                  <div className="col-md-6 mb-3">
+                    <label className="form-label" htmlFor="gender">Gender <span className="asteric_red">*</span></label>
+                    <select className="form-control validation" id="gender" name="gender" required value={form.gender} onChange={onField}>
+                      <option value="">Select Gender</option>
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="row gy-3">
                   <div className="col-md-12 mb-3">
                     <label className="form-label" htmlFor="userAddress">Address</label>
                     <textarea name="userAddress" className="form-control" id="userAddress" rows="3" placeholder="Enter Address"

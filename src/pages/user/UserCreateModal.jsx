@@ -130,6 +130,14 @@ export default function UserCreateModal({ form, setForm, rolesList, printLoad, s
                       name="userName" required value={form.userName} onChange={onField} />
                   </div>
                   <div className="mb-2">
+                    <label className="form-label" htmlFor="gender">Gender <span className="text-danger">*</span></label>
+                    <select className="form-control form-control-sm" id="gender" name="gender" required value={form.gender} onChange={onField}>
+                      <option value="">Select Gender</option>
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                    </select>
+                  </div>
+                  <div className="mb-2">
                     <label className="form-label" htmlFor="userContact">Contact <span className="text-danger">*</span></label>
                     <input type="text" className="form-control form-control-sm" id="userContact"
                       placeholder="Enter Contact Number" name="userContact" required

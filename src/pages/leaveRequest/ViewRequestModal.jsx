@@ -1,91 +1,108 @@
 import moment from 'moment';
 import { getLeaveTypeLabel } from '../../lib/shared/leaveRequests';
-import { displayStyle } from './utils';
 import { isBackdatedApproved } from './leaveRequestHelpers';
-import { DetailField, DetailHeader, DetailSection, Pill, StatTile } from '../../components/detailModal/DetailModal';
+import { DetailHeader, Pill } from '../../components/detailModal/DetailModal';
 import { leaveTypeTone } from './ApprovalDetailModal';
+import RequestSummary from './RequestSummary';
+import { fmtDays } from './useLeavePolicy';
 
-const formatDay = (date) => moment(date).format('MMM DD, YYYY');
-const formatTime = (date) => moment(date).format('MMM DD, YYYY HH:mm');
+const formatTime = (date) => (date ? moment(date).format('D MMM YYYY, h:mm A') : '');
 
 // Status pill of a request (same colours as RequestStatusBadge; approved backdated entries show "Backdated").
 function StatusPill({ request }) {
   if (isBackdatedApproved(request)) return <Pill tone="purple" icon="bx-history">Backdated</Pill>;
   if (request.status === 'pending') return <Pill tone="amber" dot>Pending</Pill>;
+  if (request.status === 'approved' && request.noApprovalNeeded) return <Pill tone="cyan" dot>Informed, no approval needed</Pill>;
   if (request.status === 'approved') return <Pill tone="green" dot>Approved</Pill>;
   if (request.status === 'cancelled') return <Pill tone="gray" dot>Cancelled</Pill>;
   return <Pill tone="red" dot>Rejected</Pill>;
 }
 
-// View Request Modal: details of one of the user's own requests (null until one is opened).
-export default function ViewRequestModal({ request }) {
-  const hasApprover = !!request && !!request.approvedBy;
-  const isCancelled = !!request && request.status === 'cancelled' && !!request.cancelledBy;
+// What happened to the request, oldest first: [{ tone, title, time, note }]
+function stepsOf(request) {
+  const steps = [{ tone: 'indigo', title: request.isBackdated ? 'Recorded' : 'Requested', time: formatTime(request.createdAt) }];
+  const by = (name) => (name ? ` by ${name}` : '');
+
+  if (request.status === 'pending') {
+    steps.push({ tone: 'amber', title: 'Waiting for approval' });
+  } else if (request.noApprovalNeeded) {
+    steps.push({ tone: 'cyan', title: 'Management informed, no approval needed' });
+  } else if (request.approvedBy) {
+    const isRejected = request.status === 'rejected';
+    steps.push({
+      tone: isRejected ? 'red' : 'green',
+      title: (isRejected ? 'Rejected' : 'Approved') + by(request.approvedByName),
+      time: formatTime(request.approvedAt),
+      note: request.approverRemarks
+    });
+  }
+  if (request.status === 'cancelled') {
+    steps.push({ tone: 'gray', title: 'Cancelled' + by(request.cancelledByName), time: formatTime(request.cancelledAt), note: request.cancelRemarks });
+  }
+  return steps;
+}
+
+// Loss of Pay only matters while the leave is (or can still be) taken
+function LopNote({ request }) {
+  if (!(request.lopDays > 0) || !['pending', 'approved'].includes(request.status)) return null;
+  const days = `${fmtDays(request.lopDays)} ${request.lopDays === 1 ? 'day' : 'days'}`;
+  return (
+    <div className="ar-note is-red">
+      <i className="bx bx-error-circle" aria-hidden="true"></i>
+      <span><strong>{days} of Loss of Pay</strong>{request.status === 'pending' ? ' if this request is approved.' : ' in this request.'} Beyond your Flexi Leave balance.</span>
+    </div>
+  );
+}
+
+/**
+ * View Request Modal: details of one of the user's own requests (null until one is opened), with
+ * Edit / Cancel while it is pending and Cancel once it is approved.
+ */
+export default function ViewRequestModal({ request, onEdit, onCancel, onCancelApproved }) {
+  const isPending = !!request && request.status === 'pending';
+  const isApproved = !!request && request.status === 'approved';
 
   return (
     <div className="modal fade dm-modal" id="viewRequestModal" tabIndex="-1" aria-hidden="true">
-      <div className="modal-dialog modal-dialog-scrollable" role="document">
+      <div className="modal-dialog modal-dialog-scrollable ar-dialog" role="document">
         <div className="modal-content">
-          <DetailHeader icon="bx-detail" tone={request ? leaveTypeTone(request.type) : 'indigo'} eyebrow="Request Details"
+          <DetailHeader icon="bx-calendar" tone={request ? leaveTypeTone(request.type) : 'indigo'} eyebrow="My Request"
             title={<span id="viewType">{request ? getLeaveTypeLabel(request.type) : 'Request'}</span>}
-            meta={request && (
-              <>
-                <span id="viewStatus"><StatusPill request={request} /></span>
-                <span id="viewDayType">
-                  {request.dayType === 'half' ? <Pill tone="gray">Half Day</Pill> : <Pill tone="indigo">Full Day</Pill>}
-                </span>
-              </>
-            )} />
+            meta={request && <span id="viewStatus"><StatusPill request={request} /></span>} />
 
           <div className="modal-body p-0">
-            <div className="dm-body">
-              <div className="dm-stats">
-                <StatTile icon="bx-calendar" tone="indigo" label="From Date"
-                  value={<span id="viewFromDate">{request ? formatDay(request.fromDate) : '—'}</span>} />
-                <StatTile icon="bx-calendar-check" tone="indigo" label="To Date"
-                  value={<span id="viewToDate">{request ? formatDay(request.toDate) : '—'}</span>} />
-                <StatTile icon="bx-time" tone="cyan" label="Total Days"
-                  value={<span id="viewTotalDays">{request ? `${request.totalDays} day(s)` : '—'}</span>} />
-                {request && request.lopDays > 0 && (
-                  <StatTile icon="bx-error-circle" tone="red" label="Loss of Pay" value={`${request.lopDays} day(s)`}
-                    sub="Beyond your flexi-holiday balance" />
-                )}
+            {request && (
+              <div className="ar-body">
+                <RequestSummary request={request} />
+                <LopNote request={request} />
+                <section className="ar-card">
+                  <div className="ar-card-head"><h6>Progress</h6></div>
+                  <ol className="ar-steps">
+                    {stepsOf(request).map((step) => (
+                      <li key={step.title} className={'dm-tone-' + step.tone}>
+                        <div><strong>{step.title}</strong>{step.time && <small>{step.time}</small>}</div>
+                        {step.note && <p>{step.note}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
               </div>
+            )}
+          </div>
 
-              <DetailSection title="Reason" icon="bx-message-detail">
-                {request && request.reason ? (
-                  <div className="dm-callout" id="viewReason">{request.reason}</div>
-                ) : (
-                  <div className="dm-value is-empty" id="viewReason">No reason given</div>
-                )}
-              </DetailSection>
-
-              <div id="approverSection" style={displayStyle(hasApprover)}>
-                <DetailSection title="Processed" icon="bx-check-shield">
-                  <DetailField label="Processed By" icon="bx-user-check" id="viewApprover">
-                    {hasApprover ? `${request.approvedByName} on ${formatTime(request.approvedAt)}` : ''}
-                  </DetailField>
-                  <div className="mt-3" id="remarksSection" style={displayStyle(hasApprover && !!request.approverRemarks)}>
-                    <div className="dm-label">Remarks</div>
-                    <div className="dm-callout" id="viewRemarks">{(hasApprover && request.approverRemarks) || '-'}</div>
-                  </div>
-                </DetailSection>
-              </div>
-
-              <div id="viewCancelSection" style={displayStyle(isCancelled)}>
-                <DetailSection title="Cancellation" icon="bx-x-circle" className="dm-tone-red">
-                  <DetailField label="Cancelled By" icon="bx-user-x" id="viewCancelledBy">
-                    {isCancelled
-                      ? `${request.cancelledByName || '-'} on ${request.cancelledAt ? formatTime(request.cancelledAt) : '-'}`
-                      : ''}
-                  </DetailField>
-                  <div className="mt-3" id="viewCancelRemarksSection" style={displayStyle(isCancelled && !!request.cancelRemarks)}>
-                    <div className="dm-label">Cancellation Reason</div>
-                    <div className="dm-callout dm-tone-red" id="viewCancelRemarks">{(isCancelled && request.cancelRemarks) || '-'}</div>
-                  </div>
-                </DetailSection>
-              </div>
-            </div>
+          <div className="dm-footer ar-footer">
+            <button type="button" className="btn btn-secondary" data-dismiss="modal">Close</button>
+            {isPending && (
+              <>
+                <button type="button" className="btn btn-outline-danger cancelRequestBtn" onClick={(event) => onCancel(event, request._id)}>Cancel Request</button>
+                <button type="button" className="btn btn-primary editRequestBtn" onClick={(event) => onEdit(event, request._id)}>
+                  <i className="bx bx-edit me-1"></i>Edit
+                </button>
+              </>
+            )}
+            {isApproved && (
+              <button type="button" className="btn btn-outline-danger cancelMyApprovedBtn" onClick={(event) => onCancelApproved(event, request._id)}>Cancel Request</button>
+            )}
           </div>
         </div>
       </div>

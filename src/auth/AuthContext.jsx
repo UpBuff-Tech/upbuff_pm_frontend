@@ -6,6 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import api, { clearLogin, getStoredUserId, getToken, storeLogin } from '../api/client';
 import { Session } from '../lib/session';
+import { NEW_POLICY_START } from '../lib/shared/leaveRequests';
 
 const AuthContext = createContext(null);
 
@@ -22,6 +23,7 @@ export function AuthProvider({ children }) {
   const [roles, setRoles] = useState([]);       // role.getList      (old Meteor.roles)
   const [configs, setConfigs] = useState([]);   // config.getList    (old Config collection)
   const [permissions, setPermissions] = useState([]); // user.getMyPermissions
+  const [canApproveLeave, setCanApproveLeave] = useState(null); // leaveRequests.canApprove, null until known
 
   const applyUser = useCallback((value) => {
     currentUser = value || null;
@@ -44,6 +46,7 @@ export function AuthProvider({ children }) {
   const loadSessionData = useCallback(() => {
     api.call('role.getList', (err, list) => { if (!err && list) setRoles(list); });
     api.call('config.getList', (err, list) => { if (!err && list) setConfigs(list); });
+    api.call('leaveRequests.canApprove', (err, allowed) => setCanApproveLeave(!err && !!allowed));
     api.call('user.getMyPermissions', (err, list) => {
       if (!err && list) {
         currentPermissions = list;
@@ -66,8 +69,29 @@ export function AuthProvider({ children }) {
     } else {
       currentPermissions = [];
       setPermissions([]);
+      setCanApproveLeave(null);
     }
   }, [userId, loadSessionData]);
+
+  // The server ends every login at midnight when the new leave policy starts (AccountsService).
+  // A page that is open at that moment asks the server, for some minutes as clocks differ, and
+  // goes to the login page. A page opened later finds out while resuming its login, above.
+  useEffect(() => {
+    if (!userId || Date.now() >= NEW_POLICY_START) return undefined;
+    const timer = setInterval(async () => {
+      if (Date.now() < NEW_POLICY_START) return;
+      try {
+        const me = await api.request('GET', '/auth/me');
+        if (!me) {
+          clearLogin();
+          window.location.replace('/login'); // loads the page again, so nothing on it still says 2026
+        } else if (Date.now() > NEW_POLICY_START + 10 * 60000) {
+          clearInterval(timer);
+        }
+      } catch (e) { /* offline: asked again in 30 seconds */ }
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [userId, applyUser]);
 
   /**
    * Meteor.loginWithPassword(username, password). Returns { user, landing } - landing is
@@ -108,6 +132,7 @@ export function AuthProvider({ children }) {
     roles,
     configs,
     permissions,
+    canApproveLeave,
     userCan: (permission) => permissions.includes(permission),
     configValue: (name) => {
       const found = configs.find((config) => config.name === name);
@@ -118,7 +143,7 @@ export function AuthProvider({ children }) {
     logout,
     refreshUser,
     reloadRoles: loadSessionData,
-  }), [user, userId, loggingIn, roles, configs, permissions, login, loginWithResult, logout, refreshUser, loadSessionData]);
+  }), [user, userId, loggingIn, roles, configs, permissions, canApproveLeave, login, loginWithResult, logout, refreshUser, loadSessionData]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

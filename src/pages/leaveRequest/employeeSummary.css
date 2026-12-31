@@ -1,4 +1,4 @@
-/* "Employee Summary" tab of the Leave Requests page (EmployeeSummaryTab.jsx) */
+/* Employee Summary page (EmployeeSummary.jsx) */
 
 /* ---- Toolbar ---- */
 .es-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
@@ -62,6 +62,7 @@
 .es-pill.is-red { background: #fee2e2; color: #b91c1c; }
 
 .es-usage { min-width: 160px; }
+.es-usage.es-type { min-width: 76px; }
 .es-usage small { color: var(--fx-text-muted); }
 .es-usage .es-half { float: right; font-size: 0.75rem; line-height: 1.6; }
 .es-meter { display: flex; height: 6px; margin-top: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
