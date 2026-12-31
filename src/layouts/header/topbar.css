@@ -47,6 +47,7 @@
   align-items: center;
   gap: 0.375rem;
   min-width: 0;
+  overflow: hidden;
   font-size: 0.875rem;
   white-space: nowrap;
 }
@@ -69,6 +70,7 @@
 
 .fx-topbar-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
@@ -78,6 +80,48 @@
   width: 1px;
   height: 24px;
   background: var(--fx-border);
+}
+
+/* ---- Today's clocks (HeaderTimers.jsx) ---- */
+.fx-timers {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  border: 1px solid var(--fx-border);
+  border-radius: 999px;
+  background: var(--fx-surface);
+  overflow: hidden;
+}
+
+.fx-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 100%;
+  padding: 0 0.75rem;
+  color: var(--fx-text-muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.fx-timer + .fx-timer { border-left: 1px solid var(--fx-border); }
+.fx-timer:hover { background: var(--fx-surface-hover); color: var(--fx-text-body); }
+.fx-timer i { font-size: 1.1rem; }
+.fx-timer small { font-size: 0.75rem; }
+.fx-timer span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fx-timer.is-running i { color: var(--fx-success); }
+.fx-timer.is-running span { color: var(--fx-text); }
+.fx-timer.is-missing { color: var(--fx-warning); }
+
+@media (max-width: 1199.98px) {
+  .fx-timer small { display: none; }
+}
+
+/* No room on phones, where the punch button is hidden too */
+@media (max-width: 767.98px) {
+  .fx-timers { display: none; }
 }
 
 /* ---- "Who's In" register link ---- */
@@ -110,7 +154,13 @@
   color: var(--fx-primary);
 }
 
-@media (max-width: 575.98px) {
+/* Tablets: icon-only links and no section name, so the clocks and page title fit */
+@media (max-width: 991.98px) {
+  .fx-topbar-section,
+  .fx-topbar-sep {
+    display: none;
+  }
+
   .fx-whos-in {
     width: 36px;
     padding: 0;

@@ -1,10 +1,11 @@
 // The bar across the top of every logged-in page: menu toggle, page title,
-// the "Holiday Calendar" and "Who's In" links, notifications and the user menu.
+// today's punch-in and task clocks, the "Holiday Calendar" and "Who's In" links, notifications and the user menu.
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import NotificationBell from '../../components/notifications/NotificationBell';
+import HeaderTimers from './HeaderTimers';
 import ProfileModal from './ProfileModal';
 import { toggleSidebar } from '../sidebarState';
 import topbarStyles from './topbar.css?inline';
@@ -51,7 +52,7 @@ function pageTitle(pathname) {
 }
 
 export default function Topbar() {
-  const { user } = useAuth();
+  const { user, userId } = useAuth();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   // The profile popup opens each time `count` increases, on the given tab.
@@ -111,6 +112,7 @@ export default function Topbar() {
         <div className="fx-topbar-actions">
           {role !== 'client' && (
             <>
+              <HeaderTimers userId={userId} />
               <Link to="/holidayCalendar" title="Holiday calendar: fixed holidays and your optional holidays" aria-label="Holiday Calendar"
                 className={'fx-whos-in' + (location.pathname === '/holidayCalendar' ? ' active' : '')}>
                 <i className="bx bx-calendar-star"></i>

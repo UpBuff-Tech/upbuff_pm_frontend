@@ -12,6 +12,7 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import api, { onDataChanged } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Session } from '../../lib/session';
+import { formatClock } from '../../lib/formatClock';
 import MyWork from './MyWork';
 import MyWeek from './MyWeek';
 import TeamToday from './TeamToday';
@@ -19,14 +20,6 @@ import DashboardCustomize from './DashboardCustomize';
 import './userDashboard.css';
 
 const DAY_TARGET_SECONDS = 8 * 3600;
-
-function formatClock(totalSeconds) {
-  const s = Math.max(0, Math.floor(totalSeconds || 0));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-}
 
 function formatHm(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds || 0));
