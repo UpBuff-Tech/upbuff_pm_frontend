@@ -71,7 +71,7 @@ function Lines({ children }) {
 
 export default function LeavePolicy() {
   return (
-    <div className="container-fluid flex-grow-1 container-p-y">
+    <div className="container-xxl flex-grow-1 container-p-y">
       <ProtectedContent>
       <article className="pol">
         <header className="pol-cover">
